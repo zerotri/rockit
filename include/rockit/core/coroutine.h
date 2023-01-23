@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <thread>
 
 namespace Rockit {
     class Coroutine {
@@ -90,4 +91,14 @@ namespace Rockit {
     Coroutine::UserData Resume(Coroutine *coroutine, Coroutine::UserData data);
 
     Coroutine::UserData Yield(Coroutine::UserData data);
+
+    constexpr int NumThreads = 4;
+
+
+    class Scheduler {
+    private:
+        // mpsc_queue queues[NumThreads];
+        std::thread threads[NumThreads];
+    public:
+    };
 };

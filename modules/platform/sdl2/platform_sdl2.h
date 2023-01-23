@@ -18,12 +18,12 @@ namespace Rockit
 {
     class SDL2Window : public Window
     {
-    protected:
+    public:
         SDL_Window* windowPtr = nullptr;
 #if ROCKIT_RENDERER_OPENGL == 1
         SDL_GLContext glContext = nullptr;
 #endif
-    public:
+
         SDL2Window(int32_t width, int32_t height, const char* title)
         {
             // Todo(Wynter): I'm not happy with the dependency on knowing graphics API here but coming up with a
@@ -55,8 +55,14 @@ namespace Rockit
                             height,
                             windowFlags);
 
+            Platform::LogInfo("Application", "Video Driver: %s", SDL_GetCurrentVideoDriver());
+
 #if ROCKIT_RENDERER_OPENGL == 1
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 4 );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 1 );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE );
             glContext = SDL_GL_CreateContext( windowPtr );
+            SDL_GL_SetSwapInterval(0);
 #endif
 
         }
@@ -67,6 +73,13 @@ namespace Rockit
             {
                 SDL_DestroyWindow(windowPtr);
             }
+        }
+
+        virtual void Swap() override
+        {
+#if ROCKIT_RENDERER_OPENGL == 1
+            SDL_GL_SwapWindow(windowPtr);
+#endif
         }
     };
 }

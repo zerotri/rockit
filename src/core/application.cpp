@@ -61,6 +61,12 @@ namespace Rockit {
             {
                 onUpdate(deltaTime);
             }
+
+            if(onDisplaySwap)
+            {
+                onDisplaySwap(deltaTime);
+                Platform::Swap(*this);
+            }
         }
 
         if(onUnload)

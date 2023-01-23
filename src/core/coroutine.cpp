@@ -1,5 +1,5 @@
 #include <rockit/core/coroutine.h>
-#include <malloc.h>
+#include <cstdlib>
 // Rockit Coroutines
 // This coroutine class uses public domain code from Near, available here: https://github.com/creationix/libco
 
@@ -14,7 +14,7 @@ namespace Rockit
     #error("Currently not implemented for arm32")
     #define ROCKIT_COROUTINE_ARM32 (1)
 #elif defined(__aarch64__)
-    #error("Currently not implemented for arm64")
+//    #error("Currently not implemented for arm64")
     #define ROCKIT_COROUTINE_ARM64 (1)
 #elif defined(__EMSCRIPTEN__)
     #error("Currently not implemented for emscripten")
@@ -55,14 +55,12 @@ namespace Rockit
     #define ROCKIT_COROUTINE_THREAD_LOCAL __declspec(thread)
 #elif defined(__APPLE__)
     #define ROCKIT_COROUTINE_SECTION(name) __attribute__((section("__TEXT,__" #name)))
-    #define ROCKIT_COROUTINE_THREAD_LOCAL __thread
+//    #define ROCKIT_COROUTINE_THREAD_LOCAL __thread
 #else
     #define ROCKIT_COROUTINE_SECTION(name) __attribute__((section("." #name "#")))
 #endif
 
 ROCKIT_COROUTINE_PRIVATE void coroutine_return();
-
-#if defined(ROCKIT_COROUTINE_X86_64)
 
 static ROCKIT_COROUTINE_THREAD_LOCAL Coroutine defaultThreadCoroutine;
 static ROCKIT_COROUTINE_THREAD_LOCAL Coroutine* currentCoroutine = nullptr;
@@ -70,6 +68,9 @@ static ROCKIT_COROUTINE_THREAD_LOCAL Coroutine* currentCoroutine = nullptr;
 static ROCKIT_COROUTINE_THREAD_LOCAL long long defaultThreadContext[64] = {0};
 static ROCKIT_COROUTINE_THREAD_LOCAL Coroutine::Context activeContext = nullptr;
 static void *(*swapContexts)(Coroutine::Context, Coroutine::Context) = nullptr;
+
+#if defined(ROCKIT_COROUTINE_X86_64)
+
 
 #if defined(ROCKIT_COROUTINE_WINDOWS)
 
@@ -166,7 +167,142 @@ static void initCoroutineSwapFunction() {
 #endif
 }
 
+
+Coroutine::Context co_create(unsigned int size, void (*entrypoint)(void), void (*exitpoint)(void),
+                     size_t *out_size){
+    Coroutine::Context handle;
+    if(!swapContexts) {
+        initCoroutineSwapFunction();
+        swapContexts = (void *(*)(Coroutine::Context, Coroutine::Context))(void*)coroutineSwapFunction;
+    }
+
+    if(!co_active_handle) co_active_handle = &co_active_buffer;
+    size += 512;  /* allocate additional space for storage */
+    size &= ~15;  /* align stack to 16-byte boundary */
+    *out_size = size;
+
+    handle = (Coroutine::Context) malloc( (size_t) size);
+    if(handle) {
+        long long *p = (long long*)((char*)handle + (size_t) size);
+        *--p = (long long)exitpoint;     // if entrypoint returns, we want to return to the last one
+        *--p = (long long)entrypoint;
+        *(long long*)handle = (long long)p;
+    }
+
+    return handle;
+}
 #endif
+#elifdef ROCKIT_COROUTINE_ARM64
+static thread_local uint64_t co_active_buffer[64]; // defaultThreadContext
+static thread_local Coroutine::Context co_active_handle; // Coroutine::Context activeContext
+
+asm (
+        ".text\n"
+        ".globl co_switch_aarch64\n"
+        ".globl _co_switch_aarch64\n"
+        "co_switch_aarch64:\n"
+        "_co_switch_aarch64:\n"
+        "  stp x8,  x9,  [x1]\n"
+        "  stp x10, x11, [x1, #16]\n"
+        "  stp x12, x13, [x1, #32]\n"
+        "  stp x14, x15, [x1, #48]\n"
+        "  str x19, [x1, #72]\n"
+        "  stp x20, x21, [x1, #80]\n"
+        "  stp x22, x23, [x1, #96]\n"
+        "  stp x24, x25, [x1, #112]\n"
+        "  stp x26, x27, [x1, #128]\n"
+        "  stp x28, x29, [x1, #144]\n"
+        "  mov x16, sp\n"
+        "  stp x16, x30, [x1, #160]\n"
+
+        "  ldp x8,  x9,  [x0]\n"
+        "  ldp x10, x11, [x0, #16]\n"
+        "  ldp x12, x13, [x0, #32]\n"
+        "  ldp x14, x15, [x0, #48]\n"
+        "  ldr x19, [x0, #72]\n"
+        "  ldp x20, x21, [x0, #80]\n"
+        "  ldp x22, x23, [x0, #96]\n"
+        "  ldp x24, x25, [x0, #112]\n"
+        "  ldp x26, x27, [x0, #128]\n"
+        "  ldp x28, x29, [x0, #144]\n"
+        "  ldp x16, x17, [x0, #160]\n"
+        "  mov sp, x16\n"
+        "  br x17\n"
+        ".previous\n"
+    );
+
+/* ASM */
+extern "C" void *co_switch_aarch64(Coroutine::Context handle, Coroutine::Context current);
+
+static void *(*coroutineSwapFunction)(Coroutine::Context, Coroutine::Context) = nullptr;
+static void initCoroutineSwapFunction() {
+    coroutineSwapFunction = &co_switch_aarch64;
+}
+
+Coroutine::Context co_create(unsigned int size, Coroutine::UserData (*entrypoint)(void), Coroutine::UserData (*exitpoint)(void),
+                             size_t *out_size)
+{
+    size = (size + 1023) & ~1023;
+    Coroutine::Context handle = nullptr;
+#if HAVE_POSIX_MEMALIGN >= 1
+    if (posix_memalign(&handle, 1024, size + 512) < 0)
+  return 0;
+#else
+    handle = memalign(1024, size + 512);
+#endif
+
+    if (!handle)
+        return handle;
+
+    uint64_t *ptr = (uint64_t*)handle;
+    /* Non-volatiles.  */
+    ptr[0]  = 0; /* x8  */
+    ptr[1]  = 0; /* x9  */
+    ptr[2]  = 0; /* x10 */
+    ptr[3]  = 0; /* x11 */
+    ptr[4]  = 0; /* x12 */
+    ptr[5]  = 0; /* x13 */
+    ptr[6]  = 0; /* x14 */
+    ptr[7]  = 0; /* x15 */
+    ptr[8]  = 0; /* padding */
+    ptr[9]  = 0; /* x19 */
+    ptr[10] = 0; /* x20 */
+    ptr[11] = 0; /* x21 */
+    ptr[12] = 0; /* x22 */
+    ptr[13] = 0; /* x23 */
+    ptr[14] = 0; /* x24 */
+    ptr[15] = 0; /* x25 */
+    ptr[16] = 0; /* x26 */
+    ptr[17] = 0; /* x27 */
+    ptr[18] = 0; /* x28 */
+    ptr[20] = (uintptr_t)ptr + size + 512 - 16; /* x30, stack pointer */
+    ptr[19] = ptr[20]; /* x29, frame pointer */
+    ptr[21] = (uintptr_t)entrypoint; /* PC (link register x31 gets saved here). */
+//    ptr[22] = (uintptr_t)exitpoint; /* PC (link register x31 gets saved here). */
+
+    *out_size = size + 512;
+    return handle;
+}
+
+Coroutine::Context co_active(void)
+{
+    if (!co_active_handle)
+        co_active_handle = co_active_buffer;
+    return co_active_handle;
+}
+
+void co_delete(Coroutine::Context handle)
+{
+    free(handle);
+}
+
+void co_switch(Coroutine::Context handle)
+{
+    Coroutine::Context co_previous_handle = co_active();
+    co_switch_aarch64(co_active_handle = handle, co_previous_handle);
+}
+#endif
+
 
 class CoroutineCancellationException { };
 
@@ -291,18 +427,12 @@ Coroutine::Coroutine(StackSize stackSize, Entrypoint entrypoint, const char* des
         swapContexts = (void *(*)(Context, Context))(void*)coroutineSwapFunction;
     }
 
-    SetStatus(Status::Started);
-
     if(!activeContext) activeContext = &defaultThreadContext;
 
-    handle = (Context) malloc( (size_t) stackSize);
-    if(handle) {
-        long long *p = (long long*)((char*)handle + (size_t) stackSize);
-        *--p = (long long)Coroutine::ExitFromCoroutine;     // if entrypoint returns, we want to return to the last one
-        *--p = (long long)Coroutine::EnterIntoCoroutine;
-        *(long long*)handle = (long long)p;
-    }
+    size_t outSize = 0;
+    handle = co_create((int)stackSize, Coroutine::EnterIntoCoroutine, Coroutine::ExitFromCoroutine, &outSize);
 
+    SetStatus(Status::Started);
     SetContext(handle);
 }
 Coroutine::~Coroutine()
@@ -356,6 +486,5 @@ Coroutine::UserData Coroutine::ExitFromCoroutine() {
     coroutine->SetUserData(returnData);
     return coroutine->SwapToContext();
 }
-#endif
 
 } // namespace Rockit

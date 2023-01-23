@@ -1,5 +1,6 @@
 #pragma once
 
+#include <rockit/core/pointer.h>
 #include <rockit/core/resource.h>
 #include <rockit/graphics/texture.h>
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <rockit/core/resource.h>
+#include <rockit/core/pointer.h>
 
 namespace Rockit
 {
@@ -20,9 +21,9 @@ namespace Rockit
         enum class Type
         {
             Vertex,
-            Geometry,
-            // todo(Wynter): Someday we can add Tesselation/Evaluation shaders
             Fragment,
+            // todo(Wynter): Someday we can add Tesselation/Evaluation shaders
+            Geometry,
             Compute
         };
 

@@ -3,6 +3,8 @@ project(demo)
 
 set(PROJECT_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/demo.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/shaders.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/drawing.cpp
 )
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     set(EXECUTABLE_TYPE "WIN32")

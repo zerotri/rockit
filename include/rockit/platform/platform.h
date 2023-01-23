@@ -16,6 +16,7 @@ namespace Rockit
         SharedPointer<Renderer> CreateRenderer(Application::Description &description, SharedPointer<Window> window);
         double Sleep(double secondsToSleep);
         double Time();
+        void Swap(Application& application);
 
         // Logging
         enum class LogLevel {

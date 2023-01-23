@@ -6,5 +6,6 @@ namespace Rockit
     {
     public:
         virtual ~Window() = 0;
+        virtual void Swap() = 0;
     };
 }

@@ -2,7 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <malloc.h>
+#include <cstdlib>
 #include <rockit/core/referencecounter.h>
 
 namespace Rockit
@@ -102,8 +102,10 @@ namespace Rockit
                     delete ReferenceCounter;
                 }
                 DataPointer = Other.DataPointer;
-                ReferenceCounter = Other.ReferenceCounter;
-                ReferenceCounter->Increment();
+                if (Other.ReferenceCounter != nullptr) {
+                    ReferenceCounter = Other.ReferenceCounter;
+                    ReferenceCounter->Increment();
+                }
             }
             return *this;
         }

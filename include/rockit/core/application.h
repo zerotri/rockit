@@ -71,6 +71,7 @@ namespace Rockit
 
         static Application *GetApplicationInstance() { return applicationInstance; };
 
+        SharedPointer<Window> GetWindow() { return windowPtr; };
         SharedPointer<Renderer> GetRenderer() { return rendererPtr; };
         SharedPointer<RenderTarget> GetBackBuffer() { return backBuffer; };
     };

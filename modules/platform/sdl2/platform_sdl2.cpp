@@ -55,6 +55,7 @@ namespace Rockit
             SharedPointer<Renderer> renderer;
 
 #if ROCKIT_RENDERER_OPENGL == 1
+//            windowPtr->glContext = SDL_GL_CreateContext( windowPtr->windowPtr );
             renderer = MakeSharedPointer<OpenGLRenderer>();
 
 #endif
@@ -132,6 +133,12 @@ namespace Rockit
             }
 #endif
             return 0.0;
+        }
+
+        void Swap(Application& application)
+        {
+            auto window = application.GetWindow();
+            window->Swap();
         }
 
         LogLevel SetLogLevel(LogLevel newLevel)
