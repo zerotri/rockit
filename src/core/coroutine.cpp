@@ -1,5 +1,10 @@
 #include <rockit/core/coroutine.h>
 #include <cstdlib>
+
+#define ZERO_JOB_DEBUG 0
+
+#define ZERO_FIBER_IMPL
+#include <zero/zero_fiber.h>
 // Rockit Coroutines
 // This coroutine class uses public domain code from Near, available here: https://github.com/creationix/libco
 
@@ -61,6 +66,17 @@ namespace Rockit
 #endif
 
 ROCKIT_COROUTINE_PRIVATE void coroutine_return();
+
+// thread_local?
+Scheduler::Job *Scheduler::currentJob = nullptr;
+// thread_local?
+double Scheduler::latestTime = 0.0;
+// thread_local?
+std::queue<Scheduler::Job*> Scheduler::availableJobs;
+// thread_local?
+std::queue<Scheduler::Job*> Scheduler::yieldedJobs;
+// thread_local?
+std::queue<Scheduler::BlockedJob> Scheduler::blockedJobs;
 
 static ROCKIT_COROUTINE_THREAD_LOCAL Coroutine defaultThreadCoroutine;
 static ROCKIT_COROUTINE_THREAD_LOCAL Coroutine* currentCoroutine = nullptr;
@@ -239,6 +255,14 @@ static void initCoroutineSwapFunction() {
     coroutineSwapFunction = &co_switch_aarch64;
 }
 
+void co_wrap_entrypoint() {
+    Coroutine *activeCoroutine = Coroutine::GetCurrentlyActiveCoroutine();
+    Coroutine::Entrypoint entrypoint = activeCoroutine->GetEntrypoint();
+    Coroutine::UserData userData = entrypoint(*activeCoroutine, activeCoroutine->GetUserData());
+//    printf("wrapper exiting with data %p\n", userData);
+    Coroutine::ExitFromCoroutine();
+}
+
 Coroutine::Context co_create(unsigned int size, Coroutine::UserData (*entrypoint)(void), Coroutine::UserData (*exitpoint)(void),
                              size_t *out_size)
 {
@@ -277,7 +301,7 @@ Coroutine::Context co_create(unsigned int size, Coroutine::UserData (*entrypoint
     ptr[18] = 0; /* x28 */
     ptr[20] = (uintptr_t)ptr + size + 512 - 16; /* x30, stack pointer */
     ptr[19] = ptr[20]; /* x29, frame pointer */
-    ptr[21] = (uintptr_t)entrypoint; /* PC (link register x31 gets saved here). */
+    ptr[21] = (uintptr_t)co_wrap_entrypoint; /* PC (link register x31 gets saved here). */
 //    ptr[22] = (uintptr_t)exitpoint; /* PC (link register x31 gets saved here). */
 
     *out_size = size + 512;
@@ -328,7 +352,7 @@ Coroutine::Context Coroutine::GetCurrentlyActiveContext()
     return activeContext;
 }
 
-Coroutine::UserData Coroutine::Resume(Coroutine::UserData data)
+Coroutine::UserData Coroutine::Resume(Scheduler *scheduler, Coroutine::UserData data)
 {
     Coroutine *suspendingCoroutine = Coroutine::GetCurrentlyActiveCoroutine();
 
@@ -340,6 +364,7 @@ Coroutine::UserData Coroutine::Resume(Coroutine::UserData data)
     suspendingCoroutine->SetStatus(Coroutine::Status::Suspended);
     this->SetCaller(suspendingCoroutine);
     this->SetUserData(data);
+    this->SetScheduler(scheduler);
 
     Coroutine::Status status = this->GetStatus();
     if(status == Coroutine::Status::Started || status == Coroutine::Status::Suspended)
@@ -351,19 +376,21 @@ Coroutine::UserData Coroutine::Resume(Coroutine::UserData data)
 
     SwapToContext();
 
+    this->SetScheduler(nullptr);
     UserData returnData = this->GetCaller()->GetUserData();
     return returnData;
 }
+
 Coroutine::UserData Coroutine::Cancel()
 {
     this->SetStatus(Coroutine::Status::Cancelling);
-    return this->Resume(data);
+    return this->Resume(this->GetScheduler(), data);
 }
 
 
 Coroutine::UserData Resume(Coroutine* coroutine, Coroutine::UserData data)
 {
-    return coroutine->Resume(data);
+    return coroutine->Resume(coroutine->GetScheduler(), data);
 }
 
 Coroutine::UserData Coroutine::Yield(Coroutine::UserData data)
@@ -448,6 +475,10 @@ bool Coroutine::IsRunning() const {
     return (status == Status::Running || status == Status::Started || status == Status::Suspended);
 }
 
+Coroutine::Entrypoint Coroutine::GetEntrypoint() {
+    return entrypoint;
+}
+
 Coroutine::UserData Coroutine::SwapToContext() {
     Coroutine::Context previousContext = activeContext;
     activeContext = GetContext();
@@ -485,6 +516,177 @@ Coroutine::UserData Coroutine::ExitFromCoroutine() {
     currentCoroutine = coroutine;
     coroutine->SetUserData(returnData);
     return coroutine->SwapToContext();
+}
+
+void Scheduler::Run(double time) {
+    Scheduler::latestTime = time;
+    std::queue<Scheduler::Job*> runningJobs;
+
+    bool pumpJobQueue = true;
+
+    // TODO(Wynter): The below TODO is no longer true as I've
+    // implemented another workaround utilizing a queue of
+    // jobs that have yielded during that run. This does limit
+    // each job to running only once per run. This may not be
+    // an ideal solution in the long run however for the time
+    // being we can just continue to call run as many times as
+    // we want per frame to counter this issue.
+    //
+    // TODO(Wynter): If we don't check for time elapsed at
+    // the end of this loop, jobs could queue themselves
+    // into an endless loop. We could take in a callback
+    // that returns true/false for if the job queueing
+    // system should exit and run that check at the end
+    // of a job burst
+    while(pumpJobQueue) {
+        int totalJobs = 0;
+
+        int num_jobs = availableJobs.size();
+        int num_waiting_jobs = blockedJobs.size();
+        totalJobs += num_jobs + num_waiting_jobs;
+
+#if ZERO_JOB_DEBUG == 1
+        printf("Running %i/%i jobs after %f\n", num_jobs, num_waiting_jobs, time);
+#endif
+
+        while( availableJobs.size() ) {
+            runningJobs.push( availableJobs.front() );
+            availableJobs.pop();
+        }
+
+        int numBlockedJobs = blockedJobs.size();
+        for(int i = 0; i < numBlockedJobs; i++) {
+            auto blockedJob = std::move(blockedJobs.front());
+            blockedJobs.pop();
+
+            bool stillBlocked = false;
+
+            switch(blockedJob.conditionType) {
+                case BlockedJob::ConditionType::None:
+                    runningJobs.push(blockedJob.job);
+                    stillBlocked = false;
+                break;
+                case BlockedJob::ConditionType::Wait_Timer: {
+                    double endTime = std::get<double>(blockedJob.conditionData);
+                    if(time >= endTime - TimingError) {
+#if ZERO_JOB_DEBUG == 1
+                        printf("running job at %f awaiting %f\n", time, endTime);
+#endif
+                        runningJobs.push(blockedJob.job);
+                    }
+                    else {
+#if ZERO_JOB_DEBUG == 1
+                        printf("waiting job at %f until %f\n", time, endTime);
+#endif
+                        stillBlocked = true;
+                    }
+                } break;
+                case BlockedJob::ConditionType::Wait_CounterZero: {
+                    BlockedJob::Counter jobCounter = std::get<BlockedJob::Counter>(blockedJob.conditionData);
+                    if(jobCounter->load() == 0) {
+                        runningJobs.push(blockedJob.job);
+                    }
+                    else stillBlocked = true;
+                } break;
+                case BlockedJob::ConditionType::Wait_DataZero:
+                    // TODO(Wynter): Implement wait on zero at address
+                    break;
+            }
+            if(stillBlocked) {
+                blockedJobs.push(blockedJob);
+            }
+        }
+
+        if(!runningJobs.size()) {
+            pumpJobQueue = false;
+        }
+        else {
+#if ZERO_JOB_DEBUG == 1
+            printf("jobs: t[%i], r[%ld], w[%ld]\n",
+                totalJobs,
+                runningJobs.size(),
+                blockedJobs.size());
+#endif
+            while( runningJobs.size() ) {
+                Job *job = runningJobs.front();
+                runningJobs.pop();
+
+                currentJob = job;
+
+#if ZERO_JOB_DEBUG == 1
+                printf("Running job at 0x%p\n", job->coroutine);
+#endif
+
+                auto &coroutine = *job->coroutine;
+                coroutine.Resume(this, nullptr);
+
+                if(coroutine.IsActive() && job->statusCounter) {
+                    job->statusCounter->fetch_sub(1);
+                }
+            }
+        }
+    }
+    while( yieldedJobs.size() ) {
+        runningJobs.push(yieldedJobs.front());
+        yieldedJobs.pop();
+    }
+}
+
+void Scheduler::Create(const char* description, Coroutine::Entrypoint entrypoint, std::atomic<int> *counter) {
+    Scheduler::Job *job = new Scheduler::Job;
+    job->coroutine = new Coroutine(Coroutine::StackSize::Medium, entrypoint, description);
+
+#if ZERO_JOB_DEBUG == 1
+    printf("Created job at 0x%p\n", job->coroutine);
+#endif
+
+    if(counter) {
+        job->statusCounter = counter;
+        job->statusCounter->fetch_add(1);
+//        ZERO_ATOMIC_INCREMENT(job.status_counter);
+    } else {
+        job->statusCounter = nullptr;
+    }
+
+    availableJobs.push(job);
+}
+
+    Coroutine::UserData Scheduler::Yield(Coroutine::UserData userData) {
+
+    Coroutine *currentCoroutine = Coroutine::GetCurrentlyActiveCoroutine();
+    Scheduler *currentScheduler = currentCoroutine->GetScheduler();
+    if(currentScheduler == nullptr) {
+        printf("Calling Scheduler::Yield with null scheduler\n");
+    }
+#if ZERO_JOB_DEBUG == 1
+#endif
+
+    currentScheduler->yieldedJobs.push(currentScheduler->currentJob);
+    return currentCoroutine->Yield(userData);
+}
+
+Coroutine::UserData Scheduler::Wait(double time, Coroutine::UserData userData) {
+#if ZERO_JOB_DEBUG == 1
+        printf("Called job_wait: %f\n", time);
+#endif
+
+    Coroutine *currentCoroutine = Coroutine::GetCurrentlyActiveCoroutine();
+    Scheduler *currentScheduler = currentCoroutine->GetScheduler();
+#if ZERO_JOB_DEBUG == 1
+    if(currentScheduler == nullptr) {
+        printf("Calling Scheduler::Yield with null scheduler\n");
+    }
+#endif
+
+    Scheduler::Job *currentJob = currentScheduler->currentJob;
+
+    Scheduler::BlockedJob blockedJob = {nullptr};
+    blockedJob.job = currentJob;
+    blockedJob.conditionType = BlockedJob::ConditionType::Wait_Timer;
+    blockedJob.conditionData = latestTime + time;
+
+    currentScheduler->blockedJobs.push(blockedJob);
+    return currentCoroutine->Yield(userData);
 }
 
 } // namespace Rockit

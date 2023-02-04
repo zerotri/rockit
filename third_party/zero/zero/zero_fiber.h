@@ -81,7 +81,7 @@
 #define ZERO_FIBER_INCLUDED (1)
 #include <stdint.h>
 #include <stddef.h>
-#include <malloc.h>
+#include <stdlib.h>
 
 #ifndef ZERO_FIBER_API_DECL
 #if defined(_WIN32) && defined(ZERO_FIBER_DLL) && defined(ZERO_FIBER_IMPL)

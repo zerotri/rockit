@@ -47,6 +47,7 @@ constexpr size_t kTestHash = Hash("testString");
 
 int main(int argc, char **argv)
 {
+    std::thread threads[NumThreads];
     MutableArray<std::string> stringArray(10);
     stringArray.Add("This is a string from main");
 
@@ -68,24 +69,24 @@ int main(int argc, char **argv)
         }
     };
 
-    Coroutine coroutine(Coroutine::StackSize::Large,
-        [stringArray](Coroutine &co, Coroutine::UserData userData) -> void *
+    auto entrypoint = [stringArray](Coroutine &co, Coroutine::UserData userData) -> void *
+    {
+        TestClass testObj;
+        Platform::LogInfo("Coroutine", "Called from within coroutine");
+        Platform::LogInfo("Coroutine", "%s", stringArray[0].c_str());
+
+        int i = 0;
+        while (++i < 10)
         {
-            TestClass testObj;
-            Platform::LogInfo("Coroutine", "Called from within coroutine");
-            Platform::LogInfo("Coroutine", "%s", stringArray[0].c_str());
+            Platform::LogInfo("Coroutine", ".");
+            Scheduler::Wait(0.5);
+        }
+        return nullptr;
+    };
 
-            int i = 0;
-            while (++i < 10)
-            {
-                Platform::LogInfo("Coroutine", ".");
+    threads[0] = std::thread();
 
-                Yield(nullptr);
-                // co.Wait(0.5, nullptr);
-            }
-            return nullptr;
-        });
-
+    double globalTimer = 0.0;
     double timer = 0.0;
     Actor testActor;
 
@@ -100,6 +101,7 @@ int main(int argc, char **argv)
         Renderer::BufferHandle vertexBuffer;
         Renderer::BufferHandle uvBuffer;
         Renderer::TextureHandle textureHandle;
+        Renderer::TextureHandle spookyGirl;
         DrawArray drawArray;
         uint32_t framesSinceReset = 0;
         Vec2 location = {0.0f, 0.0f};
@@ -107,8 +109,9 @@ int main(int argc, char **argv)
     } state;
 
     testActor.AddBehaviour({
-        .onUpdate = [&coroutine, &timer, &count, &state](double deltaTime){
+        .onUpdate = [&timer, &globalTimer, &count, &state](double deltaTime){
             timer += deltaTime;
+            globalTimer += deltaTime;
 
             if(timer >= 1.0)
             {
@@ -118,15 +121,15 @@ int main(int argc, char **argv)
 
                 state.shouldMoveBackwards = !state.shouldMoveBackwards;
 
-                if (coroutine.IsRunning())
-                {
-                    coroutine.Resume(nullptr);
-                    fflush(nullptr);
-
-                    if(++count > 3) {
-                        coroutine.Cancel();
-                    }
-                }
+//                if (coroutine.IsRunning())
+//                {
+//                    coroutine.Resume(nullptr);
+//                    fflush(nullptr);
+//
+//                    if(++count > 3) {
+//                        coroutine.Cancel();
+//                    }
+//                }
                 timer -= 1.0;
                 if(timer >= 60.0)
                 {
@@ -137,6 +140,7 @@ int main(int argc, char **argv)
         }
     });
 
+    Scheduler scheduler;
     Application application({
         .name = "Rockit Demo",
         .width = 1280,
@@ -165,15 +169,32 @@ int main(int argc, char **argv)
             if(sprite.pix == nullptr) {
                 Platform::LogError("Demo", "Failed to load sprite");
             }
+
+            auto spookyGirlSprite = cp_load_png("../../../../../assets/witch.png");
+            if(spookyGirlSprite.pix == nullptr) {
+                Platform::LogError("Demo", "Failed to load sprite");
+            }
+
             state.textureHandle = renderer->CreateTexture({
                 .width = static_cast<uint64_t>(sprite.w),
                 .height = static_cast<uint64_t>(sprite.h),
                 .format = Texture::Format::RGBA8U,
                 .pixels = reinterpret_cast<uint8_t*>(sprite.pix)
             });
+            state.spookyGirl = renderer->CreateTexture({
+                .width = static_cast<uint64_t>(spookyGirlSprite.w),
+                .height = static_cast<uint64_t>(spookyGirlSprite.h),
+                .format = Texture::Format::RGBA8U,
+                .pixels = reinterpret_cast<uint8_t*>(spookyGirlSprite.pix)
+            });
         },
-        .onUpdate = [&testActor](double deltaTime)
+        .onStart = [&scheduler, &entrypoint] {
+            scheduler.Create("", entrypoint, nullptr);
+        },
+        .onUpdate = [&testActor, &scheduler](double deltaTime)
         {
+            const double currentTime = Platform::Time();
+            scheduler.Run(currentTime);
             testActor.Update(deltaTime);
         },
         .onDisplaySwap = [&state](double deltaTime)
@@ -190,6 +211,9 @@ int main(int argc, char **argv)
             auto time_mod = time * speed;
             float xOffset = radius * sin(time_mod * stepSize);
             float yOffset = radius * cos(time_mod * stepSize);
+
+            float xSpookyOffset = radius * sin(time_mod * stepSize) + 0.5f;
+            float ySpookyOffset = radius * cos(time_mod * stepSize) + 0.5f;
 
             auto &location = state.location;
 
@@ -219,12 +243,22 @@ int main(int argc, char **argv)
                        {-0.75f  + xOffset, -0.75f + yOffset},
                        0.0f, state.textureHandle);
 
-            DrawTexturedQuad(state.drawArray,
+            auto bitsEnd = DrawTexturedQuad(state.drawArray,
                        { -scale,scale },
                        {scale, scale },
                        {scale, -scale },
                        {-scale, -scale },
                        0.0f, state.textureHandle);
+
+            const float xSpookyGirlSize = 0.714f;
+            const float ySpookyGirlSize = 1.0f;
+            auto spookyGirlEnd = DrawTexturedQuad(state.drawArray,
+                     {                     xSpookyOffset, ySpookyOffset},
+                     { xSpookyGirlSize   + xSpookyOffset, ySpookyOffset},
+                     { xSpookyGirlSize   + xSpookyOffset, -ySpookyGirlSize + ySpookyOffset},
+                     {                     xSpookyOffset, -ySpookyGirlSize + ySpookyOffset},
+                     0.0f, state.spookyGirl);
+            auto spookyGirlSize = spookyGirlEnd - bitsEnd;
 
             renderer->UpdateBuffer(
                     state.vertexBuffer,
@@ -239,8 +273,17 @@ int main(int argc, char **argv)
             renderer->SetPipeline({
                 .shader = state.defaultShader
             });
-            renderer->Draw(0, state.drawArray.size(), 1);
+            renderer->Draw(0, bitsEnd, 1);
             renderer->Submit();
+
+            renderer->Bind({
+                   .vertexBuffers = { state.vertexBuffer },
+                   .textures = { state.spookyGirl },
+           });
+            renderer->SetPipeline({ .shader = state.defaultShader });
+            renderer->Draw(bitsEnd, spookyGirlSize, 1);
+            renderer->Submit();
+
             renderer->EndFrame();
             state.framesSinceReset++;
         }

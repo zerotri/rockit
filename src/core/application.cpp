@@ -49,6 +49,11 @@ namespace Rockit {
             onLoad();
         }
 
+        if(onStart)
+        {
+            onStart();
+        }
+
         while(!shouldQuit)
         {
             Platform::PumpEvents(*this);

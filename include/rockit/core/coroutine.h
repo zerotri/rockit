@@ -3,8 +3,12 @@
 #include <cstdint>
 #include <functional>
 #include <thread>
+#include <zero/zero_fiber.h>
+#include <queue>
 
 namespace Rockit {
+    class Scheduler;
+
     class Coroutine {
     public:
         enum class Status {
@@ -38,12 +42,13 @@ namespace Rockit {
         Entrypoint entrypoint = nullptr;
         Status status = Status::None;
         std::size_t stackSize = (size_t) StackSize::Tiny;
-    private:
+        Scheduler *scheduler = nullptr;
+
+    public:
         static UserData EnterIntoCoroutine();
 
         static UserData ExitFromCoroutine();
 
-    public:
         static Coroutine *GetCurrentlyActiveCoroutine();
 
         static Context GetCurrentlyActiveContext();
@@ -61,7 +66,7 @@ namespace Rockit {
 
         [[nodiscard]] bool IsRunning() const;
 
-        UserData Resume(UserData data);
+        UserData Resume(Scheduler* scheduler, UserData data);
 
         UserData Yield(Coroutine::UserData data);
 
@@ -85,7 +90,13 @@ namespace Rockit {
 
         void SetContext(Context newContext) { context = newContext; };
 
+        Scheduler *GetScheduler() const { return scheduler; };
+
+        void SetScheduler(Scheduler *newScheduler) { scheduler = newScheduler; };
+
         const char *GetDescription() const { return description; }
+
+        Entrypoint GetEntrypoint();
     };
 
     Coroutine::UserData Resume(Coroutine *coroutine, Coroutine::UserData data);
@@ -95,10 +106,68 @@ namespace Rockit {
     constexpr int NumThreads = 4;
 
 
+#ifndef ZERO_JOBS_TIMING_ERROR
+#define ZERO_JOBS_TIMING_ERROR (0.000001)
+#endif
+
+    class SchedulerProfiler {
+    private:
+        struct TracePoint {
+            uint64_t coroutineIdentifier;
+            double startTime;
+            double endTime;
+        };
+        std::vector<const char*> descriptions;
+        std::vector<TracePoint> traces;
+    public:
+        void Clear();
+        void AddPoint(const TracePoint& point);
+        const std::vector<TracePoint> GetWindow(double startTime, double endTime);
+
+    };
+
     class Scheduler {
     private:
         // mpsc_queue queues[NumThreads];
-        std::thread threads[NumThreads];
     public:
+        static constexpr double TimingError = 0.000001;
+        class Job
+        {
+        public:
+            Coroutine *coroutine;
+//            struct zero_fiber_t* fiber;
+            std::atomic<int> *statusCounter;
+        };
+        class BlockedJob
+        {
+        public:
+            using Counter = std::atomic<int>*;
+            Job *job;
+            enum class ConditionType {
+                None,
+                Wait_Timer,
+                Wait_CounterZero,
+                Wait_DataZero
+            };
+
+            ConditionType conditionType;
+            std::variant<double, Counter> conditionData;
+        };
+
+        // thread_local?
+        static std::queue<Job*> availableJobs;
+        // thread_local?
+        static std::queue<Job*> yieldedJobs;
+        // thread_local?
+        static std::queue<BlockedJob> blockedJobs;
+        // thread_local?
+        static Job *currentJob;
+        // thread_local?
+        static double latestTime;
+
+        void Create(const char* description, Coroutine::Entrypoint entrypoint, std::atomic<int> *counter);
+        static Coroutine::UserData Yield(Coroutine::UserData userData);
+        static Coroutine::UserData Wait(double time, Coroutine::UserData userData = nullptr);
+        void Run(double time);
     };
 };
