@@ -1,9 +1,11 @@
 #include <rockit/platform/platform.h>
 #include <rockit/graphics/renderer.h>
+#include <rockit/graphics/renderer_cmds.h>
 #include <cmath>
 #include <vector>
 #include <map>
 
+#define ROCKIT_DISABLE_CMDBUF (0)
 // #include <SDL2/SDL_opengl.h>
 #ifdef __APPLE__
     #define GL_SILENCE_DEPRECATION
@@ -141,6 +143,173 @@ namespace Rockit
 //            }
         };
         ~OpenGLRenderer() override = default;
+
+        CommandBuffer CreateCommandBuffer() override
+        {
+            const size_t bufferSize = 65535;
+            CommandBuffer buffer = {
+                    .name = "command buffer",
+                    .bufferStart = nullptr,
+                    .offset = 0,
+                    .size = bufferSize
+            };
+
+            buffer.bufferStart = (uint8_t*)malloc(bufferSize);
+            memset(buffer.bufferStart, 0, bufferSize);
+            return buffer;
+        };
+
+        void ResetCommandBuffer(CommandBuffer &commandBuffer) override
+        {
+            commandBuffer.offset = 0;
+            RendererCommands *cmdAddress = (RendererCommands*) commandBuffer.bufferStart;
+            *cmdAddress = RendererCommands::None;
+        };
+
+        void ExecuteCommandBuffer(CommandBuffer commandBuffer) override
+        {
+//            Platform::LogInfo("Renderer", "Executing buffer of size %d", commandBuffer.offset);
+            unsigned char *cmdAddress = commandBuffer.bufferStart;
+            while(cmdAddress < cmdAddress + commandBuffer.offset)
+            {
+                RendererCommands command = (RendererCommands)(uint8_t)*cmdAddress;
+                switch(command) {
+                    case RendererCommands::UpdateBuffer: {
+//                        Platform::LogInfo("CommandBuffer", "UpdateBuffer");
+                        RendererCommand_UpdateBuffer* data = (RendererCommand_UpdateBuffer*) cmdAddress;
+                        GlCommand_UpdateBuffer(data->buffer, data->size, data->data);
+                        cmdAddress += sizeof(RendererCommand_UpdateBuffer);
+                    } break;
+                    case RendererCommands::BeginFrame: {
+//                        Platform::LogInfo("CommandBuffer", "BeginFrame");
+                        GLCommand_BeginFrame();
+                        cmdAddress += sizeof(RendererCommand_BeginFrame);
+                    } break;
+                    case RendererCommands::SetPipeline: {
+//                        Platform::LogInfo("CommandBuffer", "SetPipeline");
+                        RendererCommand_SetPipeline* pipelineCommand = (RendererCommand_SetPipeline*) cmdAddress;
+                        GLCommand_SetPipeline(pipelineCommand->pipeline);
+                        cmdAddress += sizeof(RendererCommand_SetPipeline);
+                    } break;
+                    case RendererCommands::Bind: {
+//                        Platform::LogInfo("CommandBuffer", "Bind");
+                        RendererCommand_Bind* bindCommand = (RendererCommand_Bind*) cmdAddress;
+                        GLCommand_Bind(bindCommand->bindings);
+                        cmdAddress += sizeof(RendererCommand_Bind);
+                    } break;
+                    case RendererCommands::Draw: {
+//                        Platform::LogInfo("CommandBuffer", "Draw");
+                        RendererCommand_Draw* drawCommand = (RendererCommand_Draw*) cmdAddress;
+                        GLCommand_Draw(drawCommand->start, drawCommand->vertices, drawCommand->instances);
+                        cmdAddress += sizeof(RendererCommand_Draw);
+                    } break;
+                    case RendererCommands::Submit: {
+//                        Platform::LogInfo("CommandBuffer", "Submit");
+                        GLCommand_Submit();
+                        cmdAddress += sizeof(RendererCommand_Submit);
+                    } break;
+                    case RendererCommands::EndFrame: {
+//                        Platform::LogInfo("CommandBuffer", "EndFrame");
+                        GLCommand_EndFrame();
+                        cmdAddress += sizeof(RendererCommand_EndFrame);
+                    } break;
+                    case RendererCommands::None:
+//                        Platform::LogInfo("CommandBuffer", "None");
+                    default: {
+//                        Platform::LogInfo("CommandBuffer", "Exiting command buffer execution");
+//                        Platform::LogInfo("CommandBuffer", "-------");
+                        return;
+                    } break;
+                }
+            }
+        }
+
+        void UpdateBuffer(CommandBuffer &commandBuffer, BufferHandle buffer, uint32_t size, void* data) override
+        {
+//            Platform::LogInfo("Renderer", "UpdateBuffer %d", sizeof(RendererCommand_UpdateBuffer));
+#if ROCKIT_DISABLE_CMDBUF == 0
+            RendererCommand_UpdateBuffer *dataPointer = (RendererCommand_UpdateBuffer*) (commandBuffer.bufferStart + commandBuffer.offset);
+            dataPointer->command = RendererCommands::UpdateBuffer;
+            dataPointer->buffer = buffer;
+            dataPointer->size = size;
+            dataPointer->data = data;
+            commandBuffer.offset += sizeof(RendererCommand_UpdateBuffer);
+#else
+            GlCommand_UpdateBuffer(buffer, size, data);
+#endif
+        }
+        void BeginFrame(CommandBuffer &buffer) override
+        {
+//            Platform::LogInfo("Renderer", "BeginFrame %d", sizeof(RendererCommand_BeginFrame));
+#if ROCKIT_DISABLE_CMDBUF == 0
+            RendererCommand_BeginFrame *dataPointer = (RendererCommand_BeginFrame*) (buffer.bufferStart + buffer.offset);
+            dataPointer->command = RendererCommands::BeginFrame;
+            buffer.offset += sizeof(RendererCommand_BeginFrame);
+#else
+            GLCommand_BeginFrame();
+#endif
+        };
+
+        void SetPipeline(CommandBuffer &commandBuffer, Renderer::Pipeline pipeline) override
+        {
+//            Platform::LogInfo("Renderer", "SetPipeline %d", sizeof(RendererCommand_SetPipeline));
+#if ROCKIT_DISABLE_CMDBUF == 0
+            RendererCommand_SetPipeline *dataPointer = (RendererCommand_SetPipeline*) (commandBuffer.bufferStart + commandBuffer.offset);
+            dataPointer->command = RendererCommands::SetPipeline;
+            dataPointer->pipeline = pipeline;
+            commandBuffer.offset += sizeof(RendererCommand_SetPipeline);
+#else
+            GLCommand_SetPipeline(pipeline);
+#endif
+        };
+        void Bind(CommandBuffer &commandBuffer, Bindings bindings) override
+        {
+//            Platform::LogInfo("Renderer", "Bind %d", sizeof(RendererCommand_Bind));
+#if ROCKIT_DISABLE_CMDBUF == 0
+            RendererCommand_Bind *dataPointer = (RendererCommand_Bind*) (commandBuffer.bufferStart + commandBuffer.offset);
+            dataPointer->bindings = bindings;
+            dataPointer->command = RendererCommands::Bind;
+            commandBuffer.offset += sizeof(RendererCommand_Bind);
+#else
+            GLCommand_Bind(bindings);
+#endif
+        };
+        void Draw(CommandBuffer &buffer, int32_t start, int32_t vertices, int32_t instances) override
+        {
+//            Platform::LogInfo("Renderer", "Draw %d", sizeof(RendererCommand_Draw));
+#if ROCKIT_DISABLE_CMDBUF == 0
+            RendererCommand_Draw *dataPointer = (RendererCommand_Draw*) (buffer.bufferStart + buffer.offset);
+            dataPointer->command = RendererCommands::Draw;
+            dataPointer->start = start;
+            dataPointer->vertices = vertices;
+            dataPointer->instances = instances;
+            buffer.offset += sizeof(RendererCommand_Draw);
+#else
+            GLCommand_Draw(start, vertices, instances);
+#endif
+        };
+        void Submit(CommandBuffer &buffer) override
+        {
+//            Platform::LogInfo("Renderer", "Submit %d", sizeof(RendererCommand_Submit));
+#if ROCKIT_DISABLE_CMDBUF == 0
+            RendererCommand_Submit *dataPointer = (RendererCommand_Submit*) (buffer.bufferStart + buffer.offset);
+            dataPointer->command = RendererCommands::Submit;
+            buffer.offset += sizeof(RendererCommand_Submit);
+#else
+            GLCommand_Submit();
+#endif
+        };
+        void EndFrame(CommandBuffer &buffer) override
+        {
+//            Platform::LogInfo("Renderer", "EndFrame %d", sizeof(RendererCommand_EndFrame));
+#if ROCKIT_DISABLE_CMDBUF == 0
+            RendererCommand_EndFrame *dataPointer = (RendererCommand_EndFrame*) (buffer.bufferStart + buffer.offset);
+            dataPointer->command = RendererCommands::EndFrame;
+            buffer.offset += sizeof(RendererCommand_EndFrame);
+#else
+            GLCommand_EndFrame();
+#endif
+        };
 
         TextureHandle CreateTexture(TextureDescription description) override
         {
@@ -312,7 +481,7 @@ namespace Rockit
             return { .handle = bufferId, .array_handle = arrayId };
         };
 
-        void UpdateBuffer(BufferHandle buffer, uint32_t size, void* data) override
+        void GlCommand_UpdateBuffer(BufferHandle buffer, uint32_t size, void* data)
         {
             buffer.size = size;
             glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(buffer.handle));
@@ -339,7 +508,7 @@ namespace Rockit
             logGlErrors();
         };
 
-        void BeginFrame() override
+        void GLCommand_BeginFrame()
         {
 //            glOrtho( 0.f, 1280, 720, 0.f, 0.f, 1.f );
             glClearColor( 0.f, 0.6f, 0.7f, 1.f );
@@ -349,14 +518,14 @@ namespace Rockit
             logGlErrors();
         };
 
-        void SetPipeline(Pipeline pipeline) override
+        void GLCommand_SetPipeline(Pipeline pipeline)
         {
             auto shader = static_cast<GLuint>(pipeline.shader.handle);
             glUseProgram(shader);
             logGlErrors();
         };
 
-        void Bind(Bindings bindings) override
+        void GLCommand_Bind(Bindings bindings)
         {
             auto vertexBuffer = bindings.vertexBuffers[0];
             auto texture = bindings.textures[0];
@@ -388,19 +557,19 @@ namespace Rockit
 //            logGlErrors();
         };
 
-        void Draw(int32_t start, int32_t vertices, int32_t instances) override
+        void GLCommand_Draw(int32_t start, int32_t vertices, int32_t instances)
         {
             glDrawArrays(GL_TRIANGLES, start, vertices);
             glDisableVertexAttribArray(0);
             logGlErrors();
         };
 
-        void Submit() override
+        void GLCommand_Submit()
         {
 
         };
 
-        void EndFrame() override
+        void GLCommand_EndFrame()
         {
 
         };

@@ -10,6 +10,7 @@
 #include <cmath>
 #include "drawing.h"
 #include "shaders.h"
+#include "rockit/graphics/renderer_cmds.h"
 
 #include <zero/zero_jobs.h>
 
@@ -97,6 +98,7 @@ int main(int argc, char **argv)
 //    } player;
 
     struct {
+        Renderer::CommandBuffer commandBuffer;
         Renderer::ShaderHandle defaultShader;
         Renderer::BufferHandle vertexBuffer;
         Renderer::BufferHandle uvBuffer;
@@ -187,6 +189,12 @@ int main(int argc, char **argv)
                 .format = Texture::Format::RGBA8U,
                 .pixels = reinterpret_cast<uint8_t*>(spookyGirlSprite.pix)
             });
+
+            state.commandBuffer = renderer->CreateCommandBuffer();
+
+            Platform::LogInfo("", "sizeof RendererCommands: %d", sizeof(RendererCommands));
+            Platform::LogInfo("", "sizeof RendererCommand_BeginFrame: %d", sizeof(RendererCommand_BeginFrame));
+
         },
         .onStart = [&scheduler, &entrypoint] {
             scheduler.Create("", entrypoint, nullptr);
@@ -251,7 +259,7 @@ int main(int argc, char **argv)
                        0.0f, state.textureHandle);
 
             const float xSpookyGirlSize = 0.714f;
-            const float ySpookyGirlSize = 1.0f;
+            const float ySpookyGirlSize = 2.0f;
             auto spookyGirlEnd = DrawTexturedQuad(state.drawArray,
                      {                     xSpookyOffset, ySpookyOffset},
                      { xSpookyGirlSize   + xSpookyOffset, ySpookyOffset},
@@ -260,31 +268,35 @@ int main(int argc, char **argv)
                      0.0f, state.spookyGirl);
             auto spookyGirlSize = spookyGirlEnd - bitsEnd;
 
+            renderer->ResetCommandBuffer(state.commandBuffer);
             renderer->UpdateBuffer(
+                    state.commandBuffer,
                     state.vertexBuffer,
                     static_cast<uint32_t>(sizeof(DrawingElement) * state.drawArray.size()),
                     static_cast<void *>(&state.drawArray[0]));
 
-            renderer->BeginFrame();
-            renderer->Bind({
+            renderer->BeginFrame(state.commandBuffer);
+            renderer->Bind(state.commandBuffer, {
                 .vertexBuffers = { state.vertexBuffer },
                 .textures = { state.textureHandle },
             });
-            renderer->SetPipeline({
+            renderer->SetPipeline(state.commandBuffer, {
                 .shader = state.defaultShader
             });
-            renderer->Draw(0, bitsEnd, 1);
-            renderer->Submit();
+            renderer->Draw(state.commandBuffer, 0, bitsEnd, 1);
+            renderer->Submit(state.commandBuffer);
 
-            renderer->Bind({
+            renderer->Bind(state.commandBuffer, {
                    .vertexBuffers = { state.vertexBuffer },
                    .textures = { state.spookyGirl },
            });
-            renderer->SetPipeline({ .shader = state.defaultShader });
-            renderer->Draw(bitsEnd, spookyGirlSize, 1);
-            renderer->Submit();
+            renderer->SetPipeline(state.commandBuffer, { .shader = state.defaultShader });
+            renderer->Draw(state.commandBuffer, bitsEnd, spookyGirlSize, 1);
+            renderer->Submit(state.commandBuffer);
 
-            renderer->EndFrame();
+            renderer->EndFrame(state.commandBuffer);
+
+            renderer->ExecuteCommandBuffer(state.commandBuffer);
             state.framesSinceReset++;
         }
     });

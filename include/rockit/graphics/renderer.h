@@ -19,6 +19,7 @@ namespace Rockit
             Vulkan = 2
         };
 
+        struct CommandBufferHandle { uint64_t handle = 0; };
         struct ShaderHandle { uint64_t handle = 0; };
         struct ShaderProgramHandle { uint64_t handle = 0; };
         struct TextureHandle { uint64_t handle = 0; };
@@ -47,6 +48,14 @@ namespace Rockit
             VertexType type;
             uint32_t size;
             void *data = nullptr;
+        };
+
+        struct CommandBuffer
+        {
+            const char* name = "";
+            uint8_t* bufferStart = nullptr;
+            size_t offset = 0;
+            size_t size = 0;
         };
 
         enum class ShaderType
@@ -106,6 +115,10 @@ namespace Rockit
         Renderer& operator=(Renderer&&) = delete;
         virtual ~Renderer() {};
 
+        virtual CommandBuffer CreateCommandBuffer() = 0;
+        virtual void ResetCommandBuffer(CommandBuffer &commandBuffer) = 0;
+        virtual void ExecuteCommandBuffer(CommandBuffer commandBuffer) = 0;
+
         virtual TextureHandle CreateTexture(TextureDescription description) = 0;
 //        virtual SharedPointer<RenderTarget> CreateRenderTarget(uint32_t width, uint32_t height) = 0;
 //        virtual SharedPointer<Shader> CreateShader(Shader::Description description) = 0;
@@ -113,14 +126,14 @@ namespace Rockit
         virtual void DestroyShader(ShaderHandle shader) = 0;
 
         virtual BufferHandle CreateBuffer(BufferDescription description) = 0;
-        virtual void UpdateBuffer(BufferHandle buffer, uint32_t size, void* data) = 0;
+        virtual void UpdateBuffer(CommandBuffer &commandBuffer, BufferHandle buffer, uint32_t size, void* data) = 0;
 
-        virtual void BeginFrame() = 0;
-        virtual void SetPipeline(Pipeline pipeline) = 0;
-        virtual void Bind(Bindings bindings) = 0;
-        virtual void Draw(int32_t start, int32_t vertices, int32_t instances) = 0;
-        virtual void Submit() = 0;
-        virtual void EndFrame() = 0;
+        virtual void BeginFrame(CommandBuffer &buffer) = 0;
+        virtual void SetPipeline(CommandBuffer &buffer, Pipeline pipeline) {};
+        virtual void Bind(CommandBuffer &buffer, Bindings bindings) {};
+        virtual void Draw(CommandBuffer &buffer, int32_t start, int32_t vertices, int32_t instances) {};
+        virtual void Submit(CommandBuffer &buffer) {};
+        virtual void EndFrame(CommandBuffer &buffer) {};
 
         Backend GetBackendApi() { return backendApi; };
 

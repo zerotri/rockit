@@ -10,34 +10,44 @@
 
 namespace Rockit
 {
-    enum class RendererCommands {
+    enum class RendererCommands : uint8_t {
         None = 0,
-        BeginFrame,
-        SetPipeline,
-        Bind,
-        Draw,
-        Submit,
-        EndFrame,
+        UpdateBuffer = 1,
+        BeginFrame = 2,
+        SetPipeline = 3,
+        Bind = 4,
+        Draw = 5,
+        Submit = 6,
+        EndFrame = 7,
     };
 
-    struct RendererCommand_BeginFrame {};
+    struct RendererCommand_UpdateBuffer {
+        RendererCommands command;
+        Renderer::BufferHandle buffer;
+        uint32_t size;
+        void* data;
+    };
+    struct RendererCommand_BeginFrame {
+        RendererCommands command;
+    };
     struct RendererCommand_SetPipeline {
-        Pipeline pipeline;
+        RendererCommands command;
+        Renderer::Pipeline pipeline;
     };
     struct RendererCommand_Bind {
+        RendererCommands command;
         Renderer::Bindings bindings;
     };
     struct RendererCommand_Draw {
+        RendererCommands command;
         uint32_t start;
         uint32_t vertices;
         uint32_t instances;
-
-        // todo(Wynter): benchmark whether this padding variable makes a difference
-        //   in theory there is the potential for performance improvements in SIMD operations
-        //   due to 16-byte alignment. In practice, there may not be many SIMD oprations to
-        //   perform on this data and the additional 25% of data may perform better
-        // uint32_t __padding;
     };
-    struct RendererCommand_Submit {};
-    struct RendererCommand_EndFrame {};
+    struct RendererCommand_Submit {
+        RendererCommands command;
+    };
+    struct RendererCommand_EndFrame {
+        RendererCommands command;
+    };
 }

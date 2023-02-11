@@ -2,6 +2,48 @@
 #include <rockit/platform/platform.h>
 #include <iostream>
 
+#include <cstdint>
+#include <thread>
+#include <chrono>
+#include <iostream>
+#include <iomanip>
+
+class FrameTimer {
+public:
+    using clock = std::chrono::steady_clock;
+    using duration = std::chrono::nanoseconds;
+    using time_point = std::chrono::time_point<clock, duration>;
+
+private:
+    int frames_per_second;
+    double framerate;
+    duration frame_length;
+    time_point starting_frame_time;
+    time_point next_frame_time;
+public:
+    FrameTimer(int frames_per_second = 120) :
+            frames_per_second(frames_per_second),
+            framerate(1.0 / static_cast<double>(frames_per_second)),
+            frame_length((uint64_t) (1.0/120.0 * duration::period::den)) {};
+
+    void start() {
+        starting_frame_time = next_frame_time = std::chrono::steady_clock::now();
+        std::cout << std::fixed << std::setprecision(std::numeric_limits<long double>::digits10 + 1) << " Time: " << elapsed_time_in_seconds() << "\n";
+    }
+    bool sleep_until_next() {
+        next_frame_time += frame_length;
+        std::this_thread::sleep_until(next_frame_time);
+        return true;
+    }
+    double elapsed_time_in_seconds() {
+        auto now = std::chrono::steady_clock::now();
+        auto nanos = std::chrono::duration_cast<std::chrono::nanoseconds>(now - starting_frame_time).count();
+        auto time = static_cast<double>(nanos) / duration::period::den;
+
+        return time;
+    }
+};
+
 namespace Rockit {
 
     Application *Application::applicationInstance = nullptr;
@@ -41,6 +83,8 @@ namespace Rockit {
 
     bool Application::Run()
     {
+        FrameTimer timer(120);
+        timer.start();
         double currentTime = 0.0;
         double lastTime = Platform::Time();
 
@@ -56,6 +100,7 @@ namespace Rockit {
 
         while(!shouldQuit)
         {
+            timer.sleep_until_next();
             Platform::PumpEvents(*this);
 
             currentTime = Platform::Time();
