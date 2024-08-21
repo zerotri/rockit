@@ -1,86 +1,13 @@
 #pragma once
+#include <cmath>
+#include <rockit/math/vec2.h>
+#define SELFREF auto&& self = *this;
 
-struct Vec2 {
-    float x;
-    float y;
+template<typename T, typename FloatingPointType>
+T Lerp(T a, T b, FloatingPointType t) { return a + (b - a) * t; }
 
-    Vec2 operator+(const Vec2& other) const {
-        return { this->x + other.x,
-                 this->y + other.y};
-    }
-    Vec2 operator+(const float other) const {
-        return {this->x + other,
-                this->y + other};
-    }
-    Vec2 operator-(const Vec2& other) const {
-        return { this->x - other.x,
-                 this->y - other.y};
-    }
-    Vec2 operator-(const float other) const {
-        return {this->x - other,
-                this->y - other};
-    }
-    Vec2 operator*(const Vec2& other) const {
-        return { this->x * other.x,
-                 this->y * other.y};
-    }
-    Vec2 operator*(const float other) const {
-        return {this->x * other,
-                this->y * other};
-    }
-    Vec2 operator/(const Vec2& other) const {
-        return { this->x / other.x,
-                 this->y / other.y};
-    }
-    Vec2 operator/(const float other) const {
-        return {this->x / other,
-                this->y / other};
-    }
-};
+template<typename T>
+T Min(T a, T b) { return (a < b) ? a : b; };
 
-struct Vec3 {
-    float x;
-    float y;
-    float z;
-
-    Vec3 operator+(const Vec3& other) const {
-        return { this->x + other.x,
-                 this->y + other.y,
-                 this->z + other.z};
-    }
-    Vec3 operator+(const float other) const {
-        return {this->x + other,
-                this->y + other,
-                this->z + other};
-    }
-    Vec3 operator-(const Vec3& other) const {
-        return { this->x - other.x,
-                 this->y - other.y,
-                 this->z - other.z};
-    }
-    Vec3 operator-(const float other) const {
-        return {this->x - other,
-                this->y - other,
-                this->z - other};
-    }
-    Vec3 operator*(const Vec3& other) const {
-        return { this->x * other.x,
-                 this->y * other.y,
-                 this->z * other.z};
-    }
-    Vec3 operator*(const float other) const {
-        return {this->x * other,
-                this->y * other,
-                this->z * other};
-    }
-    Vec3 operator/(const Vec3& other) const {
-        return { this->x / other.x,
-                 this->y / other.y,
-                 this->z / other.z};
-    }
-    Vec3 operator/(const float other) const {
-        return {this->x / other,
-                this->y / other,
-                this->z / other};
-    }
-};
+template<typename T>
+T Max(T a, T b) { return (a > b) ? a : b; };

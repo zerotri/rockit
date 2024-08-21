@@ -19,6 +19,7 @@ namespace Rockit
         Draw = 5,
         Submit = 6,
         EndFrame = 7,
+        Uniform = 8,
     };
 
     struct RendererCommand_UpdateBuffer {
@@ -49,5 +50,9 @@ namespace Rockit
     };
     struct RendererCommand_EndFrame {
         RendererCommands command;
+    };
+    struct RendererCommand_Uniform {
+        RendererCommands command;
+        Renderer::UniformType type;
     };
 }

@@ -14,9 +14,10 @@ namespace Rockit
     public:
         enum Backend
         {
-            None = 0,
+            NullBackend = 0,
             OpenGL = 1,
-            Vulkan = 2
+            Vulkan = 2,
+            Raylib = 3
         };
 
         struct CommandBufferHandle { uint64_t handle = 0; };
@@ -40,6 +41,45 @@ namespace Rockit
             Int64,
             Float32,
             Float64,
+        };
+        enum ElementType {
+            Vec2 = 1,
+            Vec3 = 2,
+            Uv2  = 4,
+            Vec2_Uv2 = (Vec2 | Uv2),
+            Vec3_Uv2 = (Vec3 | Uv2),
+        };
+
+        enum BlendFactorType {
+            Zero = 0,
+            One = 1,
+            SourceColor = 2,
+            SourceAlpha = 3,
+            SourceAlphaSaturate = 4,
+            DestinationColor = 5,
+            DestinationAlpha = 6,
+            OneMinusSourceColor = 7,
+            OneMinusSourceAlpha = 8,
+            OneMinusDestinationColor = 9,
+            OneMinusDestionationAlpha = 10,
+            ConstantColor = 11,
+            ConstantAlpha = 12,
+            OneMinusConstantColor = 13,
+            OneMinusConstantAlpha = 14
+        };
+
+        enum BlendOperationType {
+            Add = 1,
+            Subtract = 2,
+            ReverseSubtract = 3,
+            Min = 4,
+            Max = 5
+        };
+
+        enum CullType {
+            NoCulling = 0,
+            Front = 1,
+            Back = 2
         };
 
         struct BufferDescription
@@ -79,6 +119,16 @@ namespace Rockit
             size_t size;
         };
 
+        enum class UniformType : uint8_t {
+            None = 0,
+            Float = 1,
+            Float2 = 2,
+            Float3 = 3,
+            Float4 = 4,
+            Mat4 = 8,
+            Texture2D = 10,
+        };
+
         struct ShaderDescription
         {
             ShaderStageDescription vertexShader;
@@ -97,16 +147,28 @@ namespace Rockit
         struct Pipeline
         {
             ShaderHandle shader;
+            struct {
+                bool enabled;
+                BlendOperationType operationRgb;
+                BlendFactorType sourceRgb;
+                BlendFactorType destinationRgb;
+                BlendOperationType operationAlpha;
+                BlendFactorType sourceAlpha;
+                BlendFactorType destinationAlpha;
+            } blend;
+            CullType culling;
         };
 
         struct Bindings
         {
             BufferHandle vertexBuffers[8];
             TextureHandle textures[8];
+            size_t elementSize;
+            ElementType elementType;
         };
 
     protected:
-        Backend backendApi = None;
+        Backend backendApi = NullBackend;
 
     public:
         Renderer() = default;
@@ -127,6 +189,7 @@ namespace Rockit
 
         virtual BufferHandle CreateBuffer(BufferDescription description) = 0;
         virtual void UpdateBuffer(CommandBuffer &commandBuffer, BufferHandle buffer, uint32_t size, void* data) = 0;
+        virtual void DestroyBuffer(BufferHandle buffer) = 0;
 
         virtual void BeginFrame(CommandBuffer &buffer) = 0;
         virtual void SetPipeline(CommandBuffer &buffer, Pipeline pipeline) {};

@@ -77,10 +77,10 @@ namespace Rockit {
     {
         if(*this == Vec2::Zero)
             return Vec2::Zero;
-        
+
         float length = Length();
         return Vec2 { x / length, y / length };
-        
+
     }
     float Vec2::Length() const
     {

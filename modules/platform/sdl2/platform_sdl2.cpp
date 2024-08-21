@@ -2,6 +2,7 @@
 #include <rockit/platform/platform.h>
 #include <renderer/opengl/renderer_opengl.h>
 #include "platform_sdl2.h"
+#include <Tracy/Tracy.hpp>
 
 #include <stdarg.h>
 
@@ -60,6 +61,11 @@ namespace Rockit
 
 #endif
             return renderer;
+        }
+
+        SharedPointer<Renderer2D> CreateRenderer2D(SharedPointer<Renderer> renderer)
+        {
+            return MakeSharedPointer<Renderer2D>(renderer);
         }
 
 
@@ -137,6 +143,8 @@ namespace Rockit
 
         void Swap(Application& application)
         {
+            ZoneScopedN("Swap");
+            FrameMark;
             auto window = application.GetWindow();
             window->Swap();
         }

@@ -1,5 +1,7 @@
 #include <rockit/core/coroutine.h>
 #include <cstdlib>
+#include <tracy/Tracy.hpp>
+
 
 #define ZERO_JOB_DEBUG 0
 
@@ -81,7 +83,7 @@ std::queue<Scheduler::BlockedJob> Scheduler::blockedJobs;
 static ROCKIT_COROUTINE_THREAD_LOCAL Coroutine defaultThreadCoroutine;
 static ROCKIT_COROUTINE_THREAD_LOCAL Coroutine* currentCoroutine = nullptr;
 
-static ROCKIT_COROUTINE_THREAD_LOCAL long long defaultThreadContext[64] = {0};
+static ROCKIT_COROUTINE_THREAD_LOCAL uint64_t defaultThreadContext[64] = {0};
 static ROCKIT_COROUTINE_THREAD_LOCAL Coroutine::Context activeContext = nullptr;
 static void *(*swapContexts)(Coroutine::Context, Coroutine::Context) = nullptr;
 
@@ -192,7 +194,7 @@ Coroutine::Context co_create(unsigned int size, void (*entrypoint)(void), void (
         swapContexts = (void *(*)(Coroutine::Context, Coroutine::Context))(void*)coroutineSwapFunction;
     }
 
-    if(!co_active_handle) co_active_handle = &co_active_buffer;
+    if(!activeContext) activeContext = &defaultThreadContext;
     size += 512;  /* allocate additional space for storage */
     size &= ~15;  /* align stack to 16-byte boundary */
     *out_size = size;
@@ -208,9 +210,9 @@ Coroutine::Context co_create(unsigned int size, void (*entrypoint)(void), void (
     return handle;
 }
 #endif
-#elifdef ROCKIT_COROUTINE_ARM64
-static thread_local uint64_t co_active_buffer[64]; // defaultThreadContext
-static thread_local Coroutine::Context co_active_handle; // Coroutine::Context activeContext
+#elif defined(ROCKIT_COROUTINE_ARM64)
+//static thread_local uint64_t co_active_buffer[64]; // defaultThreadContext
+//static thread_local Coroutine::Context co_active_handle; // Coroutine::Context activeContext
 
 asm (
         ".text\n"
@@ -256,6 +258,7 @@ static void initCoroutineSwapFunction() {
 }
 
 void co_wrap_entrypoint() {
+    ZoneScoped;
     Coroutine *activeCoroutine = Coroutine::GetCurrentlyActiveCoroutine();
     Coroutine::Entrypoint entrypoint = activeCoroutine->GetEntrypoint();
     Coroutine::UserData userData = entrypoint(*activeCoroutine, activeCoroutine->GetUserData());
@@ -310,9 +313,9 @@ Coroutine::Context co_create(unsigned int size, Coroutine::UserData (*entrypoint
 
 Coroutine::Context co_active(void)
 {
-    if (!co_active_handle)
-        co_active_handle = co_active_buffer;
-    return co_active_handle;
+    if (!activeContext)
+        activeContext = defaultThreadContext;
+    return activeContext;
 }
 
 void co_delete(Coroutine::Context handle)
@@ -323,7 +326,7 @@ void co_delete(Coroutine::Context handle)
 void co_switch(Coroutine::Context handle)
 {
     Coroutine::Context co_previous_handle = co_active();
-    co_switch_aarch64(co_active_handle = handle, co_previous_handle);
+    co_switch_aarch64(activeContext = handle, co_previous_handle);
 }
 #endif
 
@@ -335,7 +338,7 @@ Coroutine* Coroutine::GetCurrentlyActiveCoroutine()
 {
     if(!currentCoroutine)
     {
-        defaultThreadCoroutine = Coroutine(Coroutine::GetCurrentlyActiveContext(), "default");
+        defaultThreadCoroutine = Coroutine(Coroutine::GetCurrentlyActiveContext(), "Scheduler");
         defaultThreadCoroutine.SetStatus(Coroutine::Status::Running);
         currentCoroutine = &defaultThreadCoroutine;
     }
@@ -482,7 +485,11 @@ Coroutine::Entrypoint Coroutine::GetEntrypoint() {
 Coroutine::UserData Coroutine::SwapToContext() {
     Coroutine::Context previousContext = activeContext;
     activeContext = GetContext();
+    auto description = this->GetDescription();
+    TracyFiberEnter(description);
     Coroutine::UserData userData = swapContexts(activeContext, previousContext);
+    TracyFiberLeave;
+
 
     return userData;
 }
@@ -490,16 +497,23 @@ Coroutine::UserData Coroutine::SwapToContext() {
 Coroutine::UserData Coroutine::EnterIntoCoroutine() {
     Coroutine* coroutine = Coroutine::GetCurrentlyActiveCoroutine();
     auto userData = coroutine->GetUserData();
+    auto description = coroutine->GetDescription();
+    TracyFiberEnter(description);
+    TracyCZone(ctx, 1);
+    coroutine->zone = ctx;
 
     try {
         if(coroutine->GetStatus() == Coroutine::Status::Cancelling)
         {
             throw CoroutineCancellationException();
         }
-        return coroutine->entrypoint(*coroutine, userData);
+        auto returnValue = coroutine->entrypoint(*coroutine, userData);
+        return returnValue;
     }
     catch (CoroutineCancellationException &e) {
         coroutine->SetStatus(Coroutine::Status::Cancelled);
+        TracyCZoneEnd(coroutine->zone);
+        TracyFiberLeave;
         return nullptr;
     }
 }
@@ -512,9 +526,9 @@ Coroutine::UserData Coroutine::ExitFromCoroutine() {
     while(coroutine->GetStatus() == Coroutine::Status::Ended) {
         coroutine = coroutine->GetCaller();
     }
-
     currentCoroutine = coroutine;
     coroutine->SetUserData(returnData);
+    TracyCZoneEnd(coroutine->zone);
     return coroutine->SwapToContext();
 }
 

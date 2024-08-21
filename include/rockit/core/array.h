@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <assert.h>
 #include <new>
+#include <tracy/Tracy.hpp>
 
 namespace Rockit
 {
@@ -35,6 +36,7 @@ namespace Rockit
         : elementCount(Other.elementCount), allocatedSize(Other.elementCount)
         {
             elements = static_cast<DataType *>(malloc(sizeof(DataType) * Other.elementCount));
+//            TracyAlloc(elements, sizeof(DataType) * Other.elementCount);
             for(size_t index = 0; index < elementCount; index++)
             {
                 DataType newElement = Other.Get(index);
@@ -46,6 +48,7 @@ namespace Rockit
         : elementCount(Other.elementCount), allocatedSize(Other.elementCount)
         {
             elements = static_cast<DataType *>(malloc(sizeof(DataType) * Other.elementCount));
+//            TracyAlloc(elements, sizeof(DataType) * Other.elementCount);
             for(size_t index = 0; index < elementCount; index++)
             {
                 DataType newElement = Other.Get(index);
@@ -58,6 +61,7 @@ namespace Rockit
             elementCount = Other.elementCount;
             allocatedSize = Other.elementCount;
             elements = static_cast<DataType *>(malloc(sizeof(DataType) * Other.elementCount));
+//            TracyAlloc(elements, sizeof(DataType) * Other.elementCount);
             for(size_t index = 0; index < elementCount; index++)
             {
                 DataType newElement = Other.Get(index);
@@ -70,6 +74,7 @@ namespace Rockit
             elementCount = Other.elementCount;
             allocatedSize = Other.elementCount;
             elements = static_cast<DataType *>(malloc(sizeof(DataType) * Other.elementCount));
+//            TracyAlloc(elements, sizeof(DataType) * Other.elementCount);
             for(size_t index = 0; index < elementCount; index++)
             {
                 DataType newElement = Other.Get(index);
@@ -81,6 +86,7 @@ namespace Rockit
         : elementCount(Other.elementCount), allocatedSize(Other.elementCount)
         {
             elements = static_cast<DataType *>(malloc(sizeof(DataType) * Other.elementCount));
+//            TracyAlloc(elements, sizeof(DataType) * Other.elementCount);
             for(size_t index = 0; index < elementCount; index++)
             {
                 DataType newElement = Other.Get(index);
@@ -92,6 +98,7 @@ namespace Rockit
                 : elementCount(Other.elementCount), allocatedSize(Other.elementCount)
         {
             elements = static_cast<DataType *>(malloc(sizeof(DataType) * Other.elementCount));
+//            TracyAlloc(elements, sizeof(DataType) * Other.elementCount);
             for(size_t index = 0; index < elementCount; index++)
             {
                 DataType newElement = Other.Get(index);
@@ -143,6 +150,7 @@ namespace Rockit
             else
             {
                 elements = static_cast<DataType *>(malloc(newCount * sizeof(DataType)));
+//                TracyAlloc(elements, newCount * sizeof(DataType));
                 for(size_t index = 0; index < newCount; index++)
                 {
                     new (elements + index) DataType();
@@ -195,6 +203,7 @@ namespace Rockit
         : elementCount(Other.elementCount)
         {
             elements = static_cast<DataType *>(malloc(sizeof(DataType) * Other.elementCount));
+//            TracyAlloc(elements, sizeof(DataType) * Other.elementCount);
             for(size_t index = 0; index < elementCount; index++)
             {
                 DataType newElement = Other.Get(index);
@@ -206,6 +215,7 @@ namespace Rockit
         : elementCount(Other.elementCount)
         {
             elements = static_cast<DataType *>(malloc(sizeof(DataType) * Other.elementCount));
+//            TracyAlloc(elements, sizeof(DataType) * Other.elementCount);
             for(size_t index = 0; index < elementCount; index++)
             {
                 DataType newElement = Other.Get(index);
@@ -245,6 +255,7 @@ namespace Rockit
             if (!Data && BufferSizeInBytes > 0)
             {
                 Data = static_cast<DataType *>(malloc(BufferSizeInBytes));
+//                TracyAlloc(Data, BufferSizeInBytes);
                 if (Data) bSuccess = true;
                 ArraySize = Size;
             }

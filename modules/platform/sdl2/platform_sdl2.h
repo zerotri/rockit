@@ -58,10 +58,18 @@ namespace Rockit
             Platform::LogInfo("Application", "Video Driver: %s", SDL_GetCurrentVideoDriver());
 
 #if ROCKIT_RENDERER_OPENGL == 1
-            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 4 );
-            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 1 );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 3 );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 2 );
             SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE );
             glContext = SDL_GL_CreateContext( windowPtr );
+            if(glContext == NULL)
+            {
+                Platform::LogError("Application", "Error initializing GL Context");
+            }
+            else
+            {
+                Platform::LogInfo("Application", "Successfully initialized GL Context");
+            }
             SDL_GL_SetSwapInterval(0);
 #endif
 

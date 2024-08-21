@@ -1,0 +1,8 @@
+[game]
+memory = 0x4000000000
+
+[window]
+title = "Rockit Game"
+width = 320
+height = 180
+scale = 2

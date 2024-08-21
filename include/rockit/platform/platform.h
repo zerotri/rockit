@@ -14,6 +14,8 @@ namespace Rockit
 
         SharedPointer<Window> CreateWindow(Application::Description &description);
         SharedPointer<Renderer> CreateRenderer(Application::Description &description, SharedPointer<Window> window);
+        SharedPointer<Renderer2D> CreateRenderer2D(SharedPointer<Renderer> renderer);
+
         double Sleep(double secondsToSleep);
         double Time();
         void Swap(Application& application);

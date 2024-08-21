@@ -5,6 +5,8 @@
 #include <thread>
 #include <zero/zero_fiber.h>
 #include <queue>
+//#include <tracy/Tracy.hpp>
+#include <tracy/TracyC.h>
 
 namespace Rockit {
     class Scheduler;
@@ -43,6 +45,7 @@ namespace Rockit {
         Status status = Status::None;
         std::size_t stackSize = (size_t) StackSize::Tiny;
         Scheduler *scheduler = nullptr;
+        TracyCZoneCtx zone;
 
     public:
         static UserData EnterIntoCoroutine();

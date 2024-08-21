@@ -5,7 +5,6 @@
 
 namespace Rockit
 {
-
     class ActorBehaviour;
     class Actor;
 
@@ -33,7 +32,7 @@ namespace Rockit
         ActorBehaviour& operator=(const ActorBehaviour&) = delete;
         ActorBehaviour& operator=(ActorBehaviour&&) = delete;
 
-        explicit ActorBehaviour(Description description)
+        explicit ActorBehaviour(const Description& description)
                 : onCreate(description.onCreate),
                   onDestroy(description.onDestroy),
                   onUpdate(description.onUpdate)
@@ -98,6 +97,8 @@ namespace Rockit
             return true;
         }
 
+        void Create();
         void Update(double deltaTime);
+        void Destroy();
     };
 }
