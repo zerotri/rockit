@@ -1,8 +1,8 @@
 // language=glsl
 auto vertShaderSource = u8R"---(
 #version 330 core
-layout (location = 0) in vec3 aPos;
-layout (location = 1) in vec2 aTexCoord;
+in vec3 aPos;
+in vec2 aTexCoord;
 
 out vec2 TexCoord;
 
@@ -52,8 +52,8 @@ void main()
 
 // language=glsl
 auto fragShaderSourceNoTex = u8R"---(
-#version 330 core
-out vec4 FragColor;
+#version 420 core
+layout (location = 0) out vec4 FragColor;
 
 uniform mat4 model;
 uniform mat4 view;

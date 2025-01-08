@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cassert>
 #include <rockit/core/referencecounter.h>
 
 namespace Rockit
@@ -53,6 +54,13 @@ namespace Rockit
         class SharedPointer;
 
         SharedPointer() = default;
+        SharedPointer(SharedPointer&& other)
+        {
+            assert(other.DataPointer != nullptr);
+            assert(other.ReferenceCounter != nullptr);
+            ReferenceCounter = other.ReferenceCounter;
+            DataPointer = other.DataPointer;
+        }
 
         SharedPointer(Type *PointerToObject)
                 : DataPointer(PointerToObject), ReferenceCounter(new ReferenceCountedPointerController<Type>(PointerToObject))

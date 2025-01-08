@@ -16,4 +16,5 @@ project(zero)
 #)
 
 #ExternalProject_Get_Property(cute_headers source_dir)
-set(ZERO_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/ CACHE INTERNAL "Path to include folder for zero")
+
+target_include_directories(${PARENT_PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} )

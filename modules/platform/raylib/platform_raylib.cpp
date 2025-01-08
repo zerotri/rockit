@@ -30,7 +30,7 @@ namespace Rockit
 {
     namespace Platform
     {
-        static LogLevel globalLogLevel = LogLevel::Info;
+        static LogLevel globalLogLevel = LogLevel::Debug;
         static double startingTime = Time();
 
         bool Init()

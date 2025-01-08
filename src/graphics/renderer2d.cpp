@@ -1,183 +1,269 @@
 #include <rockit/graphics/renderer2d.h>
+#include "rockit/platform/platform.h"
 //#include "rockit/platform/platform.h"
 
-// language=glsl
-static auto vertShaderSource = u8R"---(
-#version 330 core
-layout (location = 0) in vec3 aPos;
-layout (location = 1) in vec2 aTexCoord;
+enum class Renderer2DCommands : uint8_t {
+    None = 0,
+    DrawClear = 1,
+    DrawTriangle2d = 2,
+    DrawQuad2d = 3,
+    DrawTexturedQuad2d = 4,
+    DrawRect2d = 5,
+};
 
-out vec2 TexCoord;
+struct Renderer2DCommand_None {
+    Renderer2DCommands command = Renderer2DCommands::None;
+};
 
-uniform mat4 model;
-uniform mat4 view;
-uniform mat4 projection;
+struct Renderer2DCommand_DrawClear {
+    Renderer2DCommands command = Renderer2DCommands::DrawClear;
+};
 
-void main()
-{
-    TexCoord = aTexCoord;
-    gl_Position = vec4(aPos.x, aPos.y, aPos.z, 1.0);
-}
-)---";
+struct Renderer2DCommand_DrawTriangle2d {
+    Renderer2DCommands command = Renderer2DCommands::DrawTriangle2d;
+    Rockit::Vec2 a{}, b{}, c{};
+    float z = 0.0f;
+};
 
-// language=glsl
-static auto fragShaderSource = u8R"---(
-#version 330 core
-in vec2 TexCoord;
-out vec4 FragColor;
+struct Renderer2DCommand_DrawQuad2d {
+    Renderer2DCommands command = Renderer2DCommands::DrawQuad2d;
+    Rockit::Vec2 a{}, b{}, c{}, d{};
+    float z = 0.0f;
+};
 
-uniform mat4 model;
-uniform mat4 view;
-uniform mat4 projection;
+struct Renderer2DCommand_DrawTexturedQuad2d {
+    Renderer2DCommands command = Renderer2DCommands::DrawTexturedQuad2d;
+    Rockit::Vec2 a{}, b{}, c{}, d{};
+    float z = 0.0f;
+    Rockit::Renderer::TextureHandle textureHandle;
+};
 
-uniform sampler2D ourTexture;
+struct Renderer2DCommand_DrawRect2d {
+    Renderer2DCommands command = Renderer2DCommands::DrawRect2d;
+    Rockit::Vec2 a{}, b{};
+    float z = 0.0f;
+};
 
-void main()
-{
-    FragColor = texture(ourTexture, TexCoord);
-}
-)---";
+#define r2d_swap_texture_if(__new_texture) \
+    do { if(currentTexture.handle != (__new_texture).handle) { \
+        _DrawFlush(currentTexture); \
+        currentTexture = __new_texture; \
+    } } while (0)
 
-// language=glsl
-static auto vertShaderSourceNoTex = u8R"---(
-#version 330 core
-layout (location = 0) in vec3 aPos;
+#define r2d_cmd_get_data(data, pointer, type) \
+    Platform::LogDebug("Renderer2DCommands", #type); \
+    Renderer2DCommand_##type &data = *(Renderer2DCommand_##type *) pointer; \
+    pointer += sizeof(Renderer2DCommand_##type)
 
-uniform mat4 model;
-uniform mat4 view;
-uniform mat4 projection;
+#define r2d_cmd_put_data(type, buffer, ...) \
+    Renderer2DCommand_##type &dataRef = *(Renderer2DCommand_##type*) (buffer.bufferStart + buffer.offset); \
+    dataRef = (Renderer2DCommand_##type){ __VA_ARGS__ }; \
+    dataRef.command = Renderer2DCommands::type; \
+    buffer.offset += sizeof(Renderer2DCommand_##type)
 
-void main()
-{
-    gl_Position = vec4(aPos.x, aPos.y, aPos.z, 1.0);
-}
-)---";
-
-// language=glsl
-static auto fragShaderSourceNoTex = u8R"---(
-#version 330 core
-out vec4 FragColor;
-
-uniform mat4 model;
-uniform mat4 view;
-uniform mat4 projection;
-
-void main()
-{
-    FragColor = vec4(1.0f, 1.0f, 1.0f, 0.5f);
-}
-)---";
+#define r2d_data_put_vertices(...) \
+    drawArray.insert(drawArray.end(), { \
+        __VA_ARGS__ \
+    })
 
 namespace Rockit {
-    Renderer2D::Renderer2D(SharedPointer<Renderer> renderer)
+    Renderer2D::Renderer2D(SharedPointer<Renderer> renderer,
+                           SharedPointer<ResourceManager> resourceManager)
     : renderer(renderer)
     {
-        defaultShader = renderer->CreateShader({
-                                                             .vertexShader = { .source = vertShaderSource },
-                                                             .fragmentShader = { .source = fragShaderSource },
-                                                             .uniforms = {
-                                                                     {.name = "aPos", .size = sizeof(Vec3)},
-                                                             }
-                                                     });
+        std::vector<Renderer::ShaderUniformDescription> uniforms{
+                {.name = "aPos", .size = sizeof(Vec3)},
+                {.name = "aTexCoords", .size = sizeof(Float2)},
+                {.name = "aVertexColor", .size = sizeof(Float4)},
+        };
 
-        defaultShaderNoTex = renderer->CreateShader({
-                                                                  .vertexShader = { .source = vertShaderSourceNoTex },
-                                                                  .fragmentShader = { .source = fragShaderSourceNoTex },
-                                                                  .uniforms = {
-                                                                          {.name = "aPos", .size = sizeof(Vec3)},
-                                                                  }
-                                                          });
+        std::vector<Renderer::ShaderUniformDescription> uniformsNoTex{
+                {.name = "aPos", .size = sizeof(Vec3)},
+                {.name = "aVertexColor", .size = sizeof(Float4)},
+        };
+
+        auto nullHandle = Renderer::ShaderHandle{0};
+        defaultShader = resourceManager->loadShaderByName("default", uniforms).value_or(nullHandle);
+        defaultShaderNoTex = resourceManager->loadShaderByName("defaultNoTexture", uniformsNoTex).value_or(nullHandle);
 
         vertexBuffer = renderer->CreateBuffer({
-                                                             .type = Renderer::VertexType::Float32,
-                                                             .size = static_cast<uint32_t>(sizeof(DrawingElement) * drawArray.size()),
-                                                             .data = static_cast<void *>(&drawArray[0]),
-                                                     });
-        commandBuffer = renderer->CreateCommandBuffer();
+                            .format = Renderer::VertexType::Float32,
+                            .type = Rockit::Renderer::BufferType::Vertex,
+                            .size = static_cast<uint32_t>(sizeof(DrawingElement) * drawArray.size()),
+                            .data = static_cast<void *>(&drawArray[0])
+                        });
+        inputCommands = renderer->CreateCommandBuffer();
+        mainCommandBuffer = renderer->CreateCommandBuffer();
     }
 
     void Renderer2D::BeginFrame()
     {
+        currentVertices = 0;
+        currentBufferHead = 0;
+        currentTexture = {0xffffffffffffffff};
         drawArray.clear();
-        renderer->ResetCommandBuffer(commandBuffer);
+        renderer->ResetCommandBuffer(inputCommands);
+        renderer->ResetCommandBuffer(mainCommandBuffer);
+        renderer->BeginFrame(mainCommandBuffer);
+    }
+    void Renderer2D::_ProcessCommands() {
+        unsigned char *cmdAddress = inputCommands.bufferStart;
+        while(cmdAddress < cmdAddress + inputCommands.offset) {
+            auto command = (Renderer2DCommands)(uint8_t) * cmdAddress;
+            switch (command) {
+                case Renderer2DCommands::DrawClear: {
+                    r2d_cmd_get_data(data, cmdAddress, DrawClear);
+                } break;
+                case Renderer2DCommands::DrawTriangle2d: {
+                    r2d_cmd_get_data(data, cmdAddress, DrawTriangle2d);
+                    r2d_swap_texture_if(NoTexture);
+                    currentVertices += 3;
+                } break;
+                case Renderer2DCommands::DrawQuad2d: {
+                    r2d_cmd_get_data(data, cmdAddress, DrawQuad2d);
+                    r2d_swap_texture_if(NoTexture);
+                    currentVertices += 6;
+                } break;
+                case Renderer2DCommands::DrawTexturedQuad2d: {
+                    r2d_cmd_get_data(data, cmdAddress, DrawTexturedQuad2d);
+                    r2d_swap_texture_if(data.textureHandle);
+                    currentVertices += 6;
+                } break;
+                case Renderer2DCommands::DrawRect2d: {
+                    r2d_cmd_get_data(data, cmdAddress, DrawRect2d);
+                    r2d_swap_texture_if(NoTexture);
+                    currentVertices += 6;
+                } break;
+                case Renderer2DCommands::None:
+                    Platform::LogDebug("Renderer2DCommands", "None");
+                default: {
+                    Platform::LogDebug("Renderer2DCommands", "Exiting command buffer execution");
+                    Platform::LogDebug("Renderer2DCommands", "-------");
+                    return;
+                }
+            }
+        }
+    }
+    void Renderer2D::EndFrame() // Renderer::TextureHandle textureHandle
+    {
+        r2d_cmd_put_data(None, inputCommands);
         renderer->UpdateBuffer(
-                commandBuffer,
+                mainCommandBuffer,
                 vertexBuffer,
                 static_cast<uint32_t>(sizeof(DrawingElement) * drawArray.size()),
                 static_cast<void *>(&drawArray[0]));
-    }
-    void Renderer2D::EndFrame(Renderer::TextureHandle textureHandle)
-    {
-        renderer->BeginFrame(commandBuffer);
-        renderer->Bind(commandBuffer, {
-                .vertexBuffers = { vertexBuffer },
-                .textures = { textureHandle },
-                .elementSize = 5 * sizeof(float),
-                .elementType = Rockit::Renderer::Vec3_Uv2,
-        });
-        renderer->SetPipeline(commandBuffer, {
-                .shader = defaultShaderNoTex,
-                .blend = {
-                        .enabled = true,
-                        .operationRgb = Rockit::Renderer::Add,
-                        .sourceRgb = Rockit::Renderer::SourceAlpha,
-                        .destinationRgb = Rockit::Renderer::OneMinusSourceAlpha,
-                        .operationAlpha = Rockit::Renderer::Add,
-                        .sourceAlpha = Rockit::Renderer::One,
-                        .destinationAlpha = Rockit::Renderer::OneMinusSourceAlpha
-                },
-        });
-//        Platform::LogInfo("R2D", "Drawing Array of size %i", drawArray.size());
-        renderer->Draw(commandBuffer, 0, drawArray.size(), 1);
-        renderer->Submit(commandBuffer);
-        renderer->ExecuteCommandBuffer(commandBuffer);
+        renderer->BeginFrame(mainCommandBuffer);
+        _ProcessCommands();
+        _DrawFlush(currentTexture);
+        renderer->EndFrame(mainCommandBuffer);
+        renderer->ExecuteCommandBuffer(mainCommandBuffer);
     }
     void Renderer2D::DrawClear()
     {
-        drawArray.clear();
+        r2d_cmd_put_data(DrawClear, inputCommands);
     }
     size_t Renderer2D::DrawTriangle2d(Vec2 a, Vec2 b, Vec2 c, float z)
     {
-        drawArray.push_back({a.x, a.y, z});
-        drawArray.push_back({b.x, b.y, z});
-        drawArray.push_back({c.x, c.y, z});
+        r2d_data_put_vertices(
+            {a.x, a.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {b.x, b.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {c.x, c.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f});
 
-        return  drawArray.size();
+        r2d_cmd_put_data(DrawTriangle2d, inputCommands,
+            .a = a, .b = b, .c = c, .z = z);
+        return 0;
     }
     size_t Renderer2D::DrawQuad2d(Vec2 a, Vec2 b, Vec2 c, Vec2 d, float z)
     {
-        drawArray.push_back({a.x, a.y, z});
-        drawArray.push_back({b.x, b.y, z});
-        drawArray.push_back({c.x, c.y, z});
+        r2d_data_put_vertices(
+            {a.x, a.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {b.x, b.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {c.x, c.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
 
-        drawArray.push_back({a.x, a.y, z});
-        drawArray.push_back({d.x, d.y, z});
-        drawArray.push_back({c.x, c.y, z});
+            {a.x, a.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {d.x, d.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {c.x, c.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f});
 
-        return drawArray.size();
+        r2d_cmd_put_data(DrawQuad2d, inputCommands,
+            .a = a,
+            .b = b,
+            .c = c,
+            .z = z);
+        return 0;
     }
-    size_t Renderer2D::DrawTexturedQuad(Vec2 a, Vec2 b, Vec2 c, Vec2 d, float z, Rockit::Renderer::TextureHandle textureHandle)
+    size_t Renderer2D::DrawTexturedQuad2d(Vec2 a, Vec2 b, Vec2 c, Vec2 d, float z, Rockit::Renderer::TextureHandle textureHandle)
     {
-        drawArray.push_back({a.x, a.y, z, 0.0f, 0.0f});
-        drawArray.push_back({b.x, b.y, z, 1.0f, 0.0f});
-        drawArray.push_back({c.x, c.y, z, 1.0f, 1.0f});
+        r2d_data_put_vertices(
+            {a.x, a.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {b.x, b.y, z,   1.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {c.x, c.y, z,   1.0f, 1.0f,     1.0f, 1.0f, 1.0f, 1.0f},
 
-        drawArray.push_back({a.x, a.y, z, 0.0f, 0.0f});
-        drawArray.push_back({d.x, d.y, z, 0.0f, 1.0f});
-        drawArray.push_back({c.x, c.y, z, 1.0f, 1.0f});
+            {a.x, a.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {d.x, d.y, z,   0.0f, 1.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {c.x, c.y, z,   1.0f, 1.0f,     1.0f, 1.0f, 1.0f, 1.0f});
 
-        return drawArray.size();
+        r2d_cmd_put_data(DrawTexturedQuad2d, inputCommands,
+            .a = a,
+            .b = b,
+            .c = c,
+            .d = d,
+            .z = z,
+            .textureHandle = textureHandle);
+        return 0;
     }
     size_t Renderer2D::DrawRect2d(Vec2 a, Vec2 b, float z)
     {
-        drawArray.push_back({a.x, a.y, z});
-        drawArray.push_back({b.x, a.y, z});
-        drawArray.push_back({b.x, b.y, z});
+        r2d_data_put_vertices(
+            {a.x, a.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {b.x, a.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {b.x, b.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
 
-        drawArray.push_back({b.x, a.y, z});
-        drawArray.push_back({b.x, b.y, z});
-        drawArray.push_back({a.x, b.y, z});
+            {b.x, a.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {b.x, b.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f},
+            {a.x, b.y, z,   0.0f, 0.0f,     1.0f, 1.0f, 1.0f, 1.0f});
 
-        return drawArray.size();
+        r2d_cmd_put_data(DrawRect2d, inputCommands,
+            .a = a,
+            .b = b,
+            .z = z);
+        return 0;
+    }
+
+    void Renderer2D::_DrawFlush(Rockit::Renderer::TextureHandle textureHandle) {
+        Platform::LogDebug("Renderer2D", "_DrawFlush %i", textureHandle.handle);
+        auto shader = defaultShader;
+        if(textureHandle.handle == 0xffffffffffffffff) {
+            shader = defaultShaderNoTex;
+        }
+
+        renderer->Bind(mainCommandBuffer, {
+                .vertexBuffers = { vertexBuffer },
+                .textures = { textureHandle },
+                .attributes = {
+                        Renderer::AttributeType::Vec3,
+                        Renderer::AttributeType::Uv2,
+                        Renderer::AttributeType::Color
+                },
+                .attributeCount = 3,
+        });
+        renderer->SetPipeline(mainCommandBuffer, {
+                .shader = shader,
+                .blend = {
+                        .enabled = true,
+                        .operationRgb = Rockit::Renderer::BlendOperationType::Add,
+                        .sourceRgb = Rockit::Renderer::BlendFactorType::SourceAlpha,
+                        .destinationRgb = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha,
+                        .operationAlpha = Rockit::Renderer::BlendOperationType::Add,
+                        .sourceAlpha = Rockit::Renderer::BlendFactorType::One,
+                        .destinationAlpha = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha
+                },
+        });
+
+        renderer->Draw(mainCommandBuffer, currentBufferHead, currentVertices, 1);
+        renderer->Submit(mainCommandBuffer);
+
+//        Platform::LogInfo("R2D", "Drawing Array of size %i", drawArray.size());
+
+        currentBufferHead += currentVertices;
     }
 }

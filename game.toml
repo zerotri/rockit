@@ -6,3 +6,12 @@ title = "Rockit Game"
 width = 320
 height = 180
 scale = 2
+
+[[shaders.default]]
+uniforms.aPos = "Float3"
+uniforms.aTexCoords = "Float2"
+uniforms.aVertexColor = "Float4"
+
+[[shaders.defaultNoTexture]]
+uniforms.aPos = "Float3"
+uniforms.aVertexColor = "Float4"

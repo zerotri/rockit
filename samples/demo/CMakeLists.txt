@@ -22,6 +22,10 @@ add_executable(${PROJECT_NAME} ${EXECUTABLE_TYPE}
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
 set_property(TARGET ${PROJECT_NAME} PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
+elsif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+set_target_properties(${PROJECT_NAME} PROPERTIES
+        XCODE_GENERATE_SCHEME TRUE
+        XCODE_SCHEME_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
 endif()
 
 set_target_properties(${PROJECT_NAME} PROPERTIES 
@@ -34,7 +38,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 )
 
 target_link_libraries(${PROJECT_NAME} PUBLIC
-    rockit
+    rockit cute::cuteheaders
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC

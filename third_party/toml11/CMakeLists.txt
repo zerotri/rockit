@@ -1,19 +1,17 @@
 project(toml11)
-include(ExternalProject)
+include(FetchContent)
 find_package(Git REQUIRED)
 
-ExternalProject_Add(
-        ${PROJECT_NAME}
-        PREFIX ${CMAKE_BINARY_DIR}/external/toml11
+FetchContent_Declare( ${PROJECT_NAME}
         GIT_REPOSITORY https://github.com/ToruNiina/toml11
-        GIT_TAG master
-        TIMEOUT 10
-        CONFIGURE_COMMAND ""
-        BUILD_COMMAND ""
-        INSTALL_COMMAND ""
-        UPDATE_COMMAND ""
-        LOG_DOWNLOAD ON
+        GIT_TAG main
+        GIT_SHALLOW TRUE
+        GIT_PROGRESS TRUE
 )
 
-ExternalProject_Get_Property(toml11 source_dir)
-set(TOML11_INCLUDE_DIR ${source_dir}/ CACHE INTERNAL "Path to include folder for toml11 ")
+FetchContent_MakeAvailable(${PROJECT_NAME})
+FetchContent_GetProperties(${PROJECT_NAME})
+
+target_link_libraries(${PARENT_PROJECT_NAME} PUBLIC toml11::toml11 )
+target_include_directories( ${PARENT_PROJECT_NAME} PUBLIC ${toml11_INCLUDE_DIRS})
+

@@ -7,7 +7,7 @@
 
 #include <raylib.h>
 
-#define ROCKIT_DISABLE_CMDBUF (0)
+#define ROCKIT_DISABLE_CMDBUF (1)
 
 namespace Rockit
 {
@@ -59,15 +59,17 @@ namespace Rockit
         {
             backendApi = Renderer::Backend::Raylib;
 
-//            auto init_res = glewInit();
-//            if(init_res != GLEW_OK)
-//            {
-//                Platform::LogError("Renderer", "Error initializing glew %s", glewGetErrorString(init_res));
-//            }
-//            else
-//            {
-//                Platform::LogInfo("Renderer", "Successfully initialized glew");
-//            }
+#ifndef ROCKIT_USE_MGL
+            auto init_res = glewInit();
+            if(init_res != GLEW_OK)
+            {
+                Platform::LogError("Renderer", "Error initializing glew %s", glewGetErrorString(init_res));
+            }
+            else
+            {
+                Platform::LogInfo("Renderer", "Successfully initialized glew");
+            }
+#endif
         };
         ~RaylibRenderer() override = default;
 
@@ -123,7 +125,7 @@ namespace Rockit
                         cmdAddress += sizeof(RendererCommand_SetPipeline);
                     } break;
                     case RendererCommands::Bind: {
-//                        Platform::LogInfo("CommandBuffer", "Bind");
+                        Platform::LogDebug("CommandBuffer", "Bind");
                         RendererCommand_Bind* bindCommand = (RendererCommand_Bind*) cmdAddress;
                         Command_Bind(bindCommand->bindings);
                         cmdAddress += sizeof(RendererCommand_Bind);

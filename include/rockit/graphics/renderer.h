@@ -1,5 +1,6 @@
 #pragma once
 
+#include <rockit/core/array.h>
 #include <rockit/core/resource.h>
 #include <rockit/graphics/bindable.h>
 #include <rockit/graphics/rendertarget.h>
@@ -20,17 +21,34 @@ namespace Rockit
             Raylib = 3
         };
 
+        enum BufferType {
+            None = 0,
+            Vertex = 1,
+            Index = 2
+        };
+
         struct CommandBufferHandle { uint64_t handle = 0; };
         struct ShaderHandle { uint64_t handle = 0; };
         struct ShaderProgramHandle { uint64_t handle = 0; };
+        struct ShaderUniformHandle {
+            uint16_t shader = 0;
+            uint8_t flags = 0;
+            uint8_t location = 0;
+        };
+        struct ShaderAttributeHandle {
+            uint16_t shader = 0;
+            uint8_t flags = 0;
+            uint8_t location = 0;
+        };
         struct TextureHandle { uint64_t handle = 0; };
         struct BufferHandle {
             uint64_t handle = 0;
             uint64_t array_handle = 0;
             uint64_t size = 0;
+            BufferType type = BufferType::Vertex;
         };
 
-        enum VertexType {
+        enum class VertexType {
             UInt8,
             UInt16,
             UInt32,
@@ -42,15 +60,15 @@ namespace Rockit
             Float32,
             Float64,
         };
-        enum ElementType {
+        enum class AttributeType {
+            None = 0,
             Vec2 = 1,
             Vec3 = 2,
             Uv2  = 4,
-            Vec2_Uv2 = (Vec2 | Uv2),
-            Vec3_Uv2 = (Vec3 | Uv2),
+            Color = 8
         };
 
-        enum BlendFactorType {
+        enum class BlendFactorType {
             Zero = 0,
             One = 1,
             SourceColor = 2,
@@ -68,7 +86,7 @@ namespace Rockit
             OneMinusConstantAlpha = 14
         };
 
-        enum BlendOperationType {
+        enum class BlendOperationType {
             Add = 1,
             Subtract = 2,
             ReverseSubtract = 3,
@@ -76,7 +94,7 @@ namespace Rockit
             Max = 5
         };
 
-        enum CullType {
+        enum class CullType {
             NoCulling = 0,
             Front = 1,
             Back = 2
@@ -85,7 +103,8 @@ namespace Rockit
         struct BufferDescription
         {
             const char *name = "";
-            VertexType type;
+            VertexType format;
+            BufferType type;
             uint32_t size;
             void *data = nullptr;
         };
@@ -113,13 +132,7 @@ namespace Rockit
             ShaderType type;
         };
 
-        struct ShaderUniformDescription
-        {
-            const char* name;
-            size_t size;
-        };
-
-        enum class UniformType : uint8_t {
+        enum class Format : uint8_t {
             None = 0,
             Float = 1,
             Float2 = 2,
@@ -129,15 +142,35 @@ namespace Rockit
             Texture2D = 10,
         };
 
+        struct ShaderUniformDescription
+        {
+            const char* name;
+            size_t size;
+            Format type;
+            ShaderUniformHandle handle;
+        };
+        struct ShaderAttributeDescription
+        {
+            const char* name;
+            size_t size;
+            Format type;
+            ShaderAttributeHandle handle;
+        };
+
         struct ShaderDescription
         {
+            const char* name = nullptr;
             ShaderStageDescription vertexShader;
             ShaderStageDescription fragmentShader;
             ShaderUniformDescription uniforms[8];
+            ShaderAttributeDescription attributes[8];
+            int uniformCount;
+            int attributeCount;
         };
 
         struct TextureDescription
         {
+            const char* name = nullptr;
             uint64_t width;
             uint64_t height;
             Texture::Format format;
@@ -159,12 +192,30 @@ namespace Rockit
             CullType culling;
         };
 
+//        struct VertexAttributeType
+//        {
+//            size_t bufferIndex;
+//            size_t bufferOffset;
+//            ElementType elementType;
+//        };
+
         struct Bindings
         {
             BufferHandle vertexBuffers[8];
+            BufferHandle indexBuffers[8];
             TextureHandle textures[8];
-            size_t elementSize;
-            ElementType elementType;
+            AttributeType attributes[8];
+            int attributeCount;
+//            size_t elementSize;
+//            ElementType elementType;
+        };
+
+        struct Color32
+        {
+            uint8_t r;
+            uint8_t g;
+            uint8_t b;
+            uint8_t a;
         };
 
     protected:
@@ -186,6 +237,8 @@ namespace Rockit
 //        virtual SharedPointer<Shader> CreateShader(Shader::Description description) = 0;
         virtual ShaderHandle CreateShader(ShaderDescription description) = 0;
         virtual void DestroyShader(ShaderHandle shader) = 0;
+        virtual ShaderUniformHandle FindShaderUniform(ShaderHandle shader, std::string uniformName) = 0;
+        virtual ShaderAttributeHandle FindShaderAttribute(ShaderHandle shader, std::string attributeName) = 0;
 
         virtual BufferHandle CreateBuffer(BufferDescription description) = 0;
         virtual void UpdateBuffer(CommandBuffer &commandBuffer, BufferHandle buffer, uint32_t size, void* data) = 0;
@@ -194,7 +247,8 @@ namespace Rockit
         virtual void BeginFrame(CommandBuffer &buffer) = 0;
         virtual void SetPipeline(CommandBuffer &buffer, Pipeline pipeline) {};
         virtual void Bind(CommandBuffer &buffer, Bindings bindings) {};
-        virtual void Draw(CommandBuffer &buffer, int32_t start, int32_t vertices, int32_t instances) {};
+        virtual void Draw(CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances) {};
+        virtual void DrawIndexed(CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances) {};
         virtual void Submit(CommandBuffer &buffer) {};
         virtual void EndFrame(CommandBuffer &buffer) {};
 

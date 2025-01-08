@@ -1,3 +1,5 @@
+#set(PARENT_PROJECT_NAME "${PROJECT_NAME}")
+
 project(sdl2)
 include(ExternalProject)
 include(FetchContent)
@@ -29,46 +31,40 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     set(SDL2_LIBRARIES "${SDL2_LIBRARIES}" PARENT_SCOPE)
     set(SDL2_INCLUDE_DIRS "${SDL2_INCLUDE_DIRS}" PARENT_SCOPE)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-#    set(SDL2_VERSION "2.0.12")
-#    set(SDL2_LIBRARIES "SDL2")
-#
-#    ExternalProject_Add(
-#            sdl2
-#            PREFIX ${CMAKE_BINARY_DIR}/external/
-#            DOWNLOAD_DIR ${CMAKE_BINARY_DIR}/dl
-#            GIT_REPOSITORY "https://github.com/libsdl-org/SDL"
-#            GIT_TAG "release-${SDL2_VERSION}"
-#            INSTALL_DIR "${CMAKE_BINARY_DIR}/external/install/"
-#            UPDATE_COMMAND ""
-#            CMAKE_ARGS
-#            "-DCMAKE_INSTALL_PREFIX:PATH=${CMAKE_BINARY_DIR}/external/install/"
+    set(SDL_RELEASE "main")
+    set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
+
+    FetchContent_Declare( sdl
+            GIT_REPOSITORY https://github.com/libsdl-org/SDL
+            GIT_TAG "${SDL_RELEASE}"
+            GIT_SHALLOW TRUE
+            GIT_PROGRESS TRUE
+    )
+
+    FetchContent_MakeAvailable(sdl)
+    FetchContent_GetProperties(sdl)
+
+#    FetchContent_Declare( glslang
+#            GIT_REPOSITORY https://github.com/KhronosGroup/glslang
+#            GIT_TAG main
+#            GIT_SHALLOW TRUE
+#            GIT_PROGRESS TRUE
 #    )
 #
-#    ExternalProject_Get_Property(sdl2 SOURCE_DIR)
-#    ExternalProject_Get_Property(sdl2 BINARY_DIR)
-#    ExternalProject_Get_Property(sdl2 INSTALL_DIR)
-#    ExternalProject_Get_Property(sdl2 PREFIX)
-#
-#    set(SDL2_VERSION "${SDL2_VERSION}" PARENT_SCOPE)
-#    set(SDL2_LIBRARY_DIRS "${INSTALL_DIR}/lib" PARENT_SCOPE)
-#    set(SDL2_LIBRARIES "${SDL2_LIBRARIES}" PARENT_SCOPE)
-#    set(SDL2_INCLUDE_DIRS "${INSTALL_DIR}/include" PARENT_SCOPE)
-#    message("SDL2_INCLUDE_DIRS: ${INSTALL_DIR}")
+#    FetchContent_MakeAvailable(glslang)
+#    FetchContent_GetProperties(glslang)
 
-    find_package(PkgConfig)
-    pkg_check_modules(SDL2 REQUIRED sdl2)
-    if(SDL2_FOUND)
-        message("Found SDL2")
-        message("SDL2_LIBRARIES: ${SDL2_LIBRARIES}")
-        message("SDL2_LIBRARY_DIRS: ${SDL2_LIBRARY_DIRS}")
-        message("SDL2_INCLUDE_DIRS: ${SDL2_INCLUDE_DIRS}")
-    endif()
+    target_link_directories(${PARENT_PROJECT_NAME} PUBLIC ${SDL_LIBRARY_DIRS} )
+    target_link_libraries(${PARENT_PROJECT_NAME} PUBLIC SDL3-static )
+    target_include_directories( ${PARENT_PROJECT_NAME} PUBLIC ${sdl_SOURCE_DIR}/include )
+    target_sources(${PARENT_PROJECT_NAME} PUBLIC ${MODULES_DIR}/platform/sdl/platform_sdl.cpp )
+
 
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(SDL2 REQUIRED sdl2)
 endif()
 
-set(SDL2_INCLUDE_DIRS "${SDL2_INCLUDE_DIRS}" PARENT_SCOPE)
-set(SDL2_LIBRARY_DIRS "${SDL2_LIBRARY_DIRS}" PARENT_SCOPE)
-set(SDL2_LIBRARIES "${SDL2_LIBRARIES}" PARENT_SCOPE)
+#set(SDL_INCLUDE_DIRS "${sdl_SOURCE_DIR}/include" PARENT_SCOPE)
+
+message("SDL Includes: ${SDL_INCLUDE_DIRS}")

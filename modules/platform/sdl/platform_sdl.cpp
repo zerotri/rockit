@@ -1,7 +1,7 @@
 #include <rockit/core/pointer.h>
 #include <rockit/platform/platform.h>
 #include <renderer/opengl/renderer_opengl.h>
-#include "platform_sdl2.h"
+#include "platform_sdl.h"
 #include <Tracy/Tracy.hpp>
 
 #include <stdarg.h>
@@ -36,11 +36,14 @@ namespace Rockit
         {
             SDL_SetMainReady();
 
-            if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER) != 0)
+            if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD) != 0)
             {
                 // SDL_GetError()
                 return false;
             }
+#ifdef ROCKIT_USE_MGL
+            SDL_GL_LoadLibrary ("_deps/mgl-build/Debug/libmgl.dylib"); // this will make SDL_GL_GetProcAdress work as expected
+#endif
             return true;
         }
 
@@ -60,12 +63,14 @@ namespace Rockit
             renderer = MakeSharedPointer<OpenGLRenderer>();
 
 #endif
+            assert(renderer.Get() != nullptr);
             return renderer;
         }
 
-        SharedPointer<Renderer2D> CreateRenderer2D(SharedPointer<Renderer> renderer)
+        SharedPointer<Renderer2D> CreateRenderer2D(SharedPointer<Renderer> renderer,
+                                                   SharedPointer<ResourceManager> resourceManager)
         {
-            return MakeSharedPointer<Renderer2D>(renderer);
+            return MakeSharedPointer<Renderer2D>(renderer, resourceManager);
         }
 
 
@@ -80,7 +85,7 @@ namespace Rockit
             SDL_Event event;
             while( SDL_PollEvent( &event ) != 0 )
             {
-                if( event.type == SDL_QUIT )
+                if( event.type == SDL_EVENT_QUIT )
                 {
                     application.Quit();
                 }

@@ -17,9 +17,10 @@ namespace Rockit
         SetPipeline = 3,
         Bind = 4,
         Draw = 5,
-        Submit = 6,
-        EndFrame = 7,
-        Uniform = 8,
+        DrawIndexed = 6,
+        Submit = 7,
+        EndFrame = 8,
+        Uniform = 9,
     };
 
     struct RendererCommand_UpdateBuffer {
@@ -45,6 +46,13 @@ namespace Rockit
         uint32_t vertices;
         uint32_t instances;
     };
+    struct RendererCommand_DrawIndexed {
+        RendererCommands command;
+        Renderer::BufferHandle indexBuffer;
+        uint32_t start;
+        uint32_t indices;
+        uint32_t instances;
+    };
     struct RendererCommand_Submit {
         RendererCommands command;
     };
@@ -53,6 +61,6 @@ namespace Rockit
     };
     struct RendererCommand_Uniform {
         RendererCommands command;
-        Renderer::UniformType type;
+        Renderer::Format type;
     };
 }

@@ -26,6 +26,7 @@ extern "C" int init(void* game_state) {
     auto working_dir = std::filesystem::current_path();
     Platform::LogInfo("Demo", "Working dir: %s", working_dir.c_str());
     auto sprite = cp_load_png("assets/Spooky_Bits.png");
+
     if(sprite.pix == nullptr) {
         Platform::LogError("Demo", "Failed to load sprite");
     }

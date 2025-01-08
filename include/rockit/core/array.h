@@ -185,7 +185,26 @@ namespace Rockit
 
         size_t Count() const { return elementCount; };
         size_t AllocatedSize() const { return allocatedSize; };
+
+        // used for range-based for loop support
+        DataType* begin() const { return elements; }
+        DataType* end() const { return elements + elementCount; }
     };
+
+    template<typename DataType, size_t NumberOfElements>
+    struct StaticArray
+    {
+        DataType data[NumberOfElements];
+
+        DataType& operator[](size_t index) { return data[index]; }
+        const DataType& operator[](size_t index) const { return data[index]; }
+
+        DataType* begin() const { return data; }
+        DataType* end() const { return data + NumberOfElements; }
+    };
+
+    template <class T, class... U>
+    StaticArray(T, U...) -> StaticArray<T, 1 + sizeof...(U)>;
 
     template<typename DataType>
     class ImmutableArray
@@ -286,5 +305,9 @@ namespace Rockit
             assert(Index < ArraySize);
             return Data[Index];
         }
+
+        // used for range-based for loop support
+        DataType* begin() const { return Data; }
+        DataType* end() const { return Data + ArraySize; }
     };
 }

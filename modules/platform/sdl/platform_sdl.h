@@ -3,12 +3,22 @@
 #include <rockit/platform/window.h>
 
 #define SDL_MAIN_HANDLED
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_main.h>
-#include <SDL2/SDL_syswm.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+
+#if defined(SDL_PLATFORM_MACOS)
+//#include <AppKit/NSWindow.h>
+#endif
 
 #if ROCKIT_RENDERER_OPENGL == 1
-#include <SDL2/SDL_opengl.h>
+#include <SDL3/SDL_opengl.h>
+
+#ifdef ROCKIT_USE_MGL
+    extern "C" {
+    #include <MGLContext.h>
+    }
+    #include "MGLRenderer.h"
+    #endif
 #endif
 
 #include <memory>
@@ -28,7 +38,7 @@ namespace Rockit
         {
             // Todo(Wynter): I'm not happy with the dependency on knowing graphics API here but coming up with a
             // solution that will actually make me happy isn't productive right now.
-            auto windowFlags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+            auto windowFlags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 
 //            auto applicationInstance = Application::GetApplicationInstance();
 //            if(!applicationInstance)
@@ -49,17 +59,20 @@ namespace Rockit
 
             windowPtr = SDL_CreateWindow(
                             title,
-                            SDL_WINDOWPOS_CENTERED,
-                            SDL_WINDOWPOS_CENTERED,
                             width,
                             height,
                             windowFlags);
 
+#ifdef ROCKIT_USE_MGL
+            GLMContext glm_ctx = createGLMContext(GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, GL_DEPTH_COMPONENT, GL_FLOAT, 0, 0);
+            MGLsetCurrentContext(glm_ctx);
+#endif
             Platform::LogInfo("Application", "Video Driver: %s", SDL_GetCurrentVideoDriver());
 
 #if ROCKIT_RENDERER_OPENGL == 1
-            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 3 );
-            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 2 );
+#ifndef ROCKIT_USE_MGL
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 4 );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 1 );
             SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE );
             glContext = SDL_GL_CreateContext( windowPtr );
             if(glContext == NULL)
@@ -70,7 +83,22 @@ namespace Rockit
             {
                 Platform::LogInfo("Application", "Successfully initialized GL Context");
             }
+#endif
+            void *nswindow = SDL_GetPointerProperty(SDL_GetWindowProperties(windowPtr),
+                                                    SDL_PROP_WINDOW_COCOA_WINDOW_POINTER,
+                                                    nullptr);
+
+            assert (nswindow != nullptr);
+#ifdef ROCKIT_USE_MGL
+            void * renderer = CppCreateMGLRendererAndBindToContext (nswindow, glm_ctx);
+            if (!renderer)
+            {
+                fprintf(stderr, "Couldn't create MGL renderer\n");
+                exit(EXIT_FAILURE);
+            }
+//            SDL_SetWindowData (windowPtr, "MGLRenderer", glm_ctx);
             SDL_GL_SetSwapInterval(0);
+#endif
 #endif
 
         }

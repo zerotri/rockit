@@ -1,5 +1,4 @@
 project(raylib)
-#include(ExternalProject)
 find_package(Git REQUIRED)
 include(FetchContent)
 
@@ -13,8 +12,10 @@ FetchContent_Declare( raylib
 FetchContent_MakeAvailable(raylib)
 FetchContent_GetProperties(raylib)
 
-set(RAYLIB_INCLUDE_DIRS "${raylib_INCLUDE_DIRS}" PARENT_SCOPE)
-set(RAYLIB_LIBRARY_DIRS "${raylib_LIBRARY_DIRS}" PARENT_SCOPE)
-set(RAYLIB_LIBRARIES "raylib" PARENT_SCOPE)
+target_include_directories(${PARENT_PROJECT_NAME} PUBLIC ${raylib_INCLUDE_DIRS} )
+target_link_directories(${PARENT_PROJECT_NAME} PUBLIC ${raylib_LIBRARY_DIRS} )
+target_link_libraries(${PARENT_PROJECT_NAME} PUBLIC raylib )
+
+add_dependencies(${PARENT_PROJECT_NAME} raylib)
 
 set(ROCKIT_DEFINITIONS "${ROCKIT_DEFINITIONS} ROCKIT_RENDERER_RAYLIB=1" PARENT_SCOPE)

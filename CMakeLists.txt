@@ -4,28 +4,27 @@ project(rockit)
 include(CheckSymbolExists)
 
 enable_testing()
+enable_language(OBJC)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
-
-set(ROCKIT_LIBRARY_DIRS "")
-set(ROCKIT_LIBRARIES "")
-set(ROCKIT_INCLUDES "")
+set(PARENT_PROJECT_NAME "${PROJECT_NAME}")
+set(MODULES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/modules")
 
 # third party libraries
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    set(ROCKIT_PLATFORM "sdl2")
+    set(ROCKIT_PLATFORM "sdl")
     set(ROCKET_RENDERER "opengl")
     # set_property(TARGET ${PROJECT_NAME} PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-     set(ROCKIT_PLATFORM "sdl2")
+     set(ROCKIT_PLATFORM "sdl")
      set(ROCKET_RENDERER "opengl")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    # set(ROCKIT_PLATFORM "sdl2")
+    # set(ROCKIT_PLATFORM "sdl")
     # set(ROCKET_RENDERER "opengl")
 endif()
 
 # engine library
-set(PROJECT_SOURCES
+add_library(${PROJECT_NAME}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/actor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/application.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/coroutine.cpp
@@ -36,11 +35,13 @@ set(PROJECT_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/pipeline.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/renderer2d.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/rendertarget.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/resourcemanager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/shader.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/math/vec2.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/window.cpp
 )
 
+add_subdirectory("third_party/clay")
 add_subdirectory("third_party/cute_headers")
 #add_subdirectory("third_party/nanovg")
 add_subdirectory("third_party/zero")
@@ -52,76 +53,27 @@ add_subdirectory("third_party/seecs")
 add_subdirectory("third_party/doctest")
 include_directories(${DOCTEST_INCLUDE_DIR})
 
-if(ROCKIT_PLATFORM STREQUAL "sdl2")
-    message("Using Platform: SDL2")
-    message("Includes: ${SDL2_INCLUDE_DIRS}")
-    add_subdirectory("third_party/sdl2")
+if(ROCKIT_PLATFORM STREQUAL "sdl")
+    message("Using Platform: SDL")
+    message("Includes: ${SDL_INCLUDE_DIRS}")
+    add_subdirectory("third_party/sdl")
 
-    list(APPEND PROJECT_SOURCES
-            modules/platform/sdl2/platform_sdl2.cpp
-            # modules/platform/sdl2/renderer_sdl2.cpp
-    )
-    list(APPEND ROCKIT_LIBRARY_DIRS
-        ${SDL2_LIBRARY_DIRS}
-    )
-    list(APPEND ROCKIT_LIBRARIES
-        ${SDL2_LIBRARIES}
-    )
-    list(APPEND ROCKIT_INCLUDES
-        ${SDL2_INCLUDE_DIRS}
-    )
-elseif(ROCKIT_PLATFORM STREQUAL "raylib")
-    message("Using Platform: raylib")
-    add_subdirectory("third_party/raylib")
-    message("Raylib Includes: ${RAYLIB_INCLUDE_DIRS}")
-
-    list(APPEND PROJECT_SOURCES
-            modules/platform/raylib/platform_raylib.cpp
-            modules/platform/raylib/renderer_raylib.h
-            )
-    list(APPEND ROCKIT_LIBRARY_DIRS
-            ${RAYLIB_LIBRARY_DIRS}
-            )
-    list(APPEND ROCKIT_LIBRARIES
-            ${RAYLIB_LIBRARIES}
-            )
-    list(APPEND ROCKIT_INCLUDES
-            ${RAYLIB_INCLUDE_DIRS}
-            )
-    list(APPEND ROCKIT_DEPENDS
-            raylib
-            )
+#elseif(ROCKIT_PLATFORM STREQUAL "raylib")
+#    message("Using Platform: raylib")
+##    add_subdirectory("third_party/raylib")
+#
+#    target_sources(${PROJECT_NAME} PUBLIC
+#            ${MODULES_DIR}/platform/raylib/platform_raylib.cpp
+#            ${MODULES_DIR}/platform/raylib/renderer_raylib.h
+#    )
 endif()
 
 if(ROCKET_RENDERER STREQUAL "opengl")
     message("Using Renderer: OpenGL")
-    add_subdirectory("third_party/opengl")
-
-    list(APPEND PROJECT_SOURCES
-            modules/renderer/opengl/renderer_opengl.h
-    )
-    list(APPEND ROCKIT_LIBRARY_DIRS
-            ${OPENGL_LIBRARY_DIR}
-            ${GLEW_LIBRARY_DIRS}
-    )
-    list(APPEND ROCKIT_LIBRARIES
-            ${OPENGL_LIBRARIES}
-            ${GLEW_LIBRARIES}
-    )
-    list(APPEND ROCKIT_INCLUDES
-            ${OPENGL_INCLUDE_DIRS}
-            ${GLEW_INCLUDE_DIRS}
-    )
-
+    add_subdirectory("${CMAKE_SOURCE_DIR}/third_party/opengl")
+#    add_subdirectory("${CMAKE_SOURCE_DIR}/modules/renderer/opengl")
 endif()
 
-message("Library dirs: ${ROCKIT_LIBRARY_DIRS}")
-message("Libraries: ${ROCKIT_LIBRARIES}")
-message("Include dirs: ${ROCKIT_INCLUDES}")
-
-add_library(${PROJECT_NAME} ${PROJECT_SOURCES})
-#add_dependencies(${PROJECT_NAME} ${ROCKIT_DEPENDS})
-#add_dependencies(${PROJECT_NAME} sdl2 cute_headers) # glew nanovg
 set_property(TARGET ${PROJECT_NAME} PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
 set_target_properties(${PROJECT_NAME} PROPERTIES
     C_STANDARD 11
@@ -141,43 +93,21 @@ IF(HAVE_POSIX_MEMALIGN_IN_STDLIB)
     MESSAGE("Found posix_memalign in stdlib.h -DHAVE_POSIX_MEMALIGN_IN_STDLIB -DHAVE_POSIX_MEMALIGN")
 ENDIF(HAVE_POSIX_MEMALIGN_IN_STDLIB)
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    target_compile_options(${PROJECT_NAME} PUBLIC
-        /EHs
-    )
-endif()
-
-message("compile definitions: ${ROCKIT_DEFINITIONS}")
-target_compile_definitions( ${PROJECT_NAME} PUBLIC
-        ${ROCKIT_DEFINITIONS}
-)
-
 target_include_directories( ${PROJECT_NAME} PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/modules
-    ${CUTE_HEADERS_INCLUDE_DIR}
-    ${SEECS_INCLUDE_DIR}
-    ${TOML11_INCLUDE_DIR}
-    ${ZERO_INCLUDE_DIR}
-#    ${NANOVG_INCLUDE_DIR}
-    ${ROCKIT_INCLUDES}
 )
 
-message("Library dirs: ${ROCKIT_LIBRARY_DIRS}")
-target_link_directories(${PROJECT_NAME} PUBLIC
-    ${ROCKIT_LIBRARY_DIRS}
-)
-message("Libraries: ${ROCKIT_LIBRARIES}")
-target_link_libraries( ${PROJECT_NAME}
-    PUBLIC
-    ${ROCKIT_LIBRARIES}
-    TracyClient
-)
+target_link_libraries( ${PROJECT_NAME} PUBLIC TracyClient )
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     set(EXECUTABLE_TYPE "WIN32")
+    target_compile_options(${PROJECT_NAME} PUBLIC
+            /EHs
+    )
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     set(EXECUTABLE_TYPE "MACOSX_BUNDLE")
+    target_link_libraries(${PROJECT_NAME} PUBLIC "-framework Foundation" "-framework Cocoa" "-framework AppKit")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(EXECUTABLE_TYPE "")
 endif()
@@ -186,9 +116,7 @@ add_executable(launcher ${EXECUTABLE_TYPE}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/launcher.cpp
 )
 
-target_link_libraries(launcher PUBLIC
-        rockit
-        )
+target_link_libraries(launcher PUBLIC ${PROJECT_NAME} )
 
 set_target_properties(launcher PROPERTIES
         C_STANDARD 11

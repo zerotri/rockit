@@ -6,15 +6,16 @@
 #include <rockit/graphics/renderer.h>
 #include <rockit/graphics/renderer2d.h>
 #include <rockit/graphics/rendertarget.h>
+#include <rockit/core/coroutine.h>
 
 #include <cstdint>
+#include "rockit/graphics/resourcemanager.h"
 
 namespace Rockit
 {
     class Application
     {
     public:
-
         using OnLoadMethod = TFunction<void()>;
         using OnUnloadMethod = TFunction<void()>;
         using OnStartMethod = TFunction<void()>;
@@ -24,6 +25,7 @@ namespace Rockit
         using OnUpdateMethod = TFunction<void(double deltaTime)>;
         using OnFixedUpdateMethod = TFunction<void(double deltaTime)>;
         using OnDisplaySwapMethod = TFunction<void(double deltaTime)>;
+        using OnRenderGuiMethod = TFunction<void()>;
         using OnSoundProcessMethod = TFunction<void()>;
 
     protected:
@@ -34,6 +36,8 @@ namespace Rockit
         SharedPointer<Renderer2D> renderer2dPtr;
         SharedPointer<RenderTarget> backBuffer;
 
+        SharedPointer<ResourceManager> resourceManager;
+
         OnLoadMethod onLoad;
         OnUnloadMethod onUnload;
         OnStartMethod onStart;
@@ -43,7 +47,10 @@ namespace Rockit
         OnUpdateMethod onUpdate;
         OnFixedUpdateMethod onFixedUpdate;
         OnDisplaySwapMethod onDisplaySwap;
+        OnRenderGuiMethod onRenderGui;
         OnSoundProcessMethod onSoundProcess;
+
+        Scheduler scheduler;
 
         static Application *applicationInstance;
 
@@ -77,6 +84,7 @@ namespace Rockit
         SharedPointer<Renderer> GetRenderer() { return rendererPtr; };
         SharedPointer<Renderer2D> GetRenderer2D() { return renderer2dPtr; };
         SharedPointer<RenderTarget> GetBackBuffer() { return backBuffer; };
+        SharedPointer<ResourceManager> GetResourceManager() { return resourceManager; };
     };
 
     class FrameTimer {

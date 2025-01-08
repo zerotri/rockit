@@ -258,7 +258,7 @@ static void initCoroutineSwapFunction() {
 }
 
 void co_wrap_entrypoint() {
-    ZoneScoped;
+//    ZoneScoped;
     Coroutine *activeCoroutine = Coroutine::GetCurrentlyActiveCoroutine();
     Coroutine::Entrypoint entrypoint = activeCoroutine->GetEntrypoint();
     Coroutine::UserData userData = entrypoint(*activeCoroutine, activeCoroutine->GetUserData());
@@ -486,9 +486,9 @@ Coroutine::UserData Coroutine::SwapToContext() {
     Coroutine::Context previousContext = activeContext;
     activeContext = GetContext();
     auto description = this->GetDescription();
-    TracyFiberEnter(description);
+//    TracyFiberEnter(description);
     Coroutine::UserData userData = swapContexts(activeContext, previousContext);
-    TracyFiberLeave;
+//    TracyFiberLeave;
 
 
     return userData;
@@ -498,21 +498,22 @@ Coroutine::UserData Coroutine::EnterIntoCoroutine() {
     Coroutine* coroutine = Coroutine::GetCurrentlyActiveCoroutine();
     auto userData = coroutine->GetUserData();
     auto description = coroutine->GetDescription();
-    TracyFiberEnter(description);
-    TracyCZone(ctx, 1);
-    coroutine->zone = ctx;
 
     try {
         if(coroutine->GetStatus() == Coroutine::Status::Cancelling)
         {
             throw CoroutineCancellationException();
         }
+        TracyFiberEnter(description);
+//        TracyCZone(ctx, 1);
+//        coroutine->zone = ctx;
         auto returnValue = coroutine->entrypoint(*coroutine, userData);
+        TracyFiberLeave;
         return returnValue;
     }
     catch (CoroutineCancellationException &e) {
         coroutine->SetStatus(Coroutine::Status::Cancelled);
-        TracyCZoneEnd(coroutine->zone);
+//        TracyCZoneEnd(coroutine->zone);
         TracyFiberLeave;
         return nullptr;
     }
@@ -528,7 +529,7 @@ Coroutine::UserData Coroutine::ExitFromCoroutine() {
     }
     currentCoroutine = coroutine;
     coroutine->SetUserData(returnData);
-    TracyCZoneEnd(coroutine->zone);
+//    TracyCZoneEnd(coroutine->zone);
     return coroutine->SwapToContext();
 }
 

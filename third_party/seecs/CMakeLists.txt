@@ -2,18 +2,14 @@ project(seecs)
 include(ExternalProject)
 find_package(Git REQUIRED)
 
-ExternalProject_Add(
-        ${PROJECT_NAME}
-        PREFIX ${CMAKE_BINARY_DIR}/external/seecs
+FetchContent_Declare( ${PROJECT_NAME}
         GIT_REPOSITORY https://github.com/chrischristakis/seecs
         GIT_TAG master
-        TIMEOUT 10
-        CONFIGURE_COMMAND ""
-        BUILD_COMMAND ""
-        INSTALL_COMMAND ""
-        UPDATE_COMMAND ""
-        LOG_DOWNLOAD ON
+        GIT_SHALLOW TRUE
+        GIT_PROGRESS TRUE
 )
 
-ExternalProject_Get_Property(seecs source_dir)
-set(SEECS_INCLUDE_DIR ${source_dir}/ CACHE INTERNAL "Path to include folder for seecs")
+FetchContent_MakeAvailable(${PROJECT_NAME})
+FetchContent_GetProperties(${PROJECT_NAME})
+
+target_include_directories(${PARENT_PROJECT_NAME} PUBLIC ${seecs_INCLUDE_DIRS} )

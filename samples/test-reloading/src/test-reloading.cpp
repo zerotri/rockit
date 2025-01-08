@@ -61,13 +61,15 @@ extern "C" int init(void* game_state) {
     });
 
     state->vertexBuffer = renderer->CreateBuffer({
-        .type = Renderer::VertexType::Float32,
+        .format = Renderer::VertexType::Float32,
+        .type = Rockit::Renderer::BufferType::Vertex,
         .size = static_cast<uint32_t>(sizeof(DrawingElement) * state->drawArray.size()),
         .data = static_cast<void *>(&state->drawArray[0]),
     });
 
     state->objTestBuffer = renderer->CreateBuffer({
-         .type = Renderer::VertexType::Float32,
+         .format = Renderer::VertexType::Float32,
+         .type = Rockit::Renderer::BufferType::Vertex,
          .size = static_cast<uint32_t>(sizeof(DrawingElement) * state->objVertices.Count()),
          .data = static_cast<void *>(&state->objVertices[0]),
      });
@@ -146,31 +148,31 @@ ROCKIT_EXTERN int render(void* game_state) {
 
     float scale = abs(sin(time_mod / 32.0f));
 
-    renderer2d->BeginFrame();
-    renderer2d->DrawClear();
-    renderer2d->DrawTexturedQuad(
-                     {-0.75f  + state.location.x,  -0.5f + state.location.y},
-                     {-0.5f   + state.location.x,  -0.5f + state.location.y},
-                     {-0.5f   + state.location.x, -0.75f + state.location.y},
-                     {-0.75f  + state.location.x, -0.75f + state.location.y},
-                     0.0f, state.textureHandle);
-
-    auto bitsEnd = renderer2d->DrawTexturedQuad(
-                                    { -scale,scale },
-                                    {scale, scale },
-                                    {scale, -scale },
-                                    {-scale, -scale },
-                                    0.0f, state.textureHandle);
-
+//    renderer2d->BeginFrame();
+//    renderer2d->DrawClear();
+//    renderer2d->DrawTexturedQuad(
+//                     {-0.75f  + state.location.x,  -0.5f + state.location.y},
+//                     {-0.5f   + state.location.x,  -0.5f + state.location.y},
+//                     {-0.5f   + state.location.x, -0.75f + state.location.y},
+//                     {-0.75f  + state.location.x, -0.75f + state.location.y},
+//                     0.0f, state.textureHandle);
+//
+//    auto bitsEnd = renderer2d->DrawTexturedQuad(
+//                                    { -scale,scale },
+//                                    {scale, scale },
+//                                    {scale, -scale },
+//                                    {-scale, -scale },
+//                                    0.0f, state.textureHandle);
+//
     const float xSpookyGirlSize = 0.714f;
     const float ySpookyGirlSize = 2.0f;
-    auto spookyGirlEnd = renderer2d->DrawTexturedQuad(
-                                          {                     xSpookyOffset, ySpookyOffset},
-                                          { xSpookyGirlSize   + xSpookyOffset, ySpookyOffset},
-                                          { xSpookyGirlSize   + xSpookyOffset, -ySpookyGirlSize + ySpookyOffset},
-                                          {                     xSpookyOffset, -ySpookyGirlSize + ySpookyOffset},
-                                          0.0f, state.spookyGirl);
-    auto spookyGirlSize = spookyGirlEnd - bitsEnd;
+//    auto spookyGirlEnd = renderer2d->DrawTexturedQuad(
+//                                          {                     xSpookyOffset, ySpookyOffset},
+//                                          { xSpookyGirlSize   + xSpookyOffset, ySpookyOffset},
+//                                          { xSpookyGirlSize   + xSpookyOffset, -ySpookyGirlSize + ySpookyOffset},
+//                                          {                     xSpookyOffset, -ySpookyGirlSize + ySpookyOffset},
+//                                          0.0f, state.spookyGirl);
+//    auto spookyGirlSize = spookyGirlEnd - bitsEnd;
 
     renderer->ResetCommandBuffer(state.commandBuffer);
     renderer->UpdateBuffer(
@@ -189,9 +191,17 @@ ROCKIT_EXTERN int render(void* game_state) {
     renderer->Bind(state.commandBuffer, {
             .vertexBuffers = { state.vertexBuffer },
             .textures = { state.textureHandle },
-            .elementType = Rockit::Renderer::Vec3_Uv2,
-            .elementSize = 5 * sizeof(float),
+            .attributes = {
+                    Renderer::Vec3,
+                    Renderer::Uv2
+            },
+            .attributeCount = 2,
     });
+
+    StaticArray attributes{
+            Renderer::Vec3,
+            Renderer::Uv2
+    };
     renderer->SetPipeline(state.commandBuffer, {
             .shader = state.defaultShader,
             .blend = {
@@ -204,14 +214,17 @@ ROCKIT_EXTERN int render(void* game_state) {
                     .destinationAlpha = Rockit::Renderer::OneMinusSourceAlpha
             },
     });
-    renderer->Draw(state.commandBuffer, 0, bitsEnd, 1);
-    renderer->Submit(state.commandBuffer);
+//    renderer->Draw(state.commandBuffer, 0, bitsEnd, 1);
+//    renderer->Submit(state.commandBuffer);
 
     renderer->Bind(state.commandBuffer, {
             .vertexBuffers = { state.vertexBuffer },
             .textures = { state.spookyGirl },
-            .elementType = Rockit::Renderer::Vec3_Uv2,
-            .elementSize = 5 * sizeof(float),
+            .attributes = {
+                    { .elementType = Renderer::Vec3 },
+                    { .elementType = Renderer::Uv2 }
+            },
+            .attributeCount = 2,
     });
     renderer->SetPipeline(state.commandBuffer, {
             .shader = state.defaultShader,
@@ -227,9 +240,9 @@ ROCKIT_EXTERN int render(void* game_state) {
             },
             .culling = Rockit::Renderer::NoCulling,
     });
-    renderer->Draw(state.commandBuffer, bitsEnd, spookyGirlSize, 1);
-    renderer2d->EndFrame({0});
-    renderer->Submit(state.commandBuffer);
+//    renderer->Draw(state.commandBuffer, bitsEnd, spookyGirlSize, 1);
+//    renderer2d->EndFrame({0});
+//    renderer->Submit(state.commandBuffer);
 
     renderer->EndFrame(state.commandBuffer);
 

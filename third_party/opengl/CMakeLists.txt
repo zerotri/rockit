@@ -1,9 +1,11 @@
 project(opengl)
 include(ExternalProject)
+include(FetchContent)
 
 message("Project: ${PROJECT_NAME}")
 
 find_package(OpenGL REQUIRED)
+# set(DARWIN_USE_MGL true)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     ExternalProject_Add(
@@ -59,14 +61,37 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
 #    find_package(GLEW REQUIRED)
 #
 
-    find_package(PkgConfig)
-    pkg_check_modules(GLEW REQUIRED glew)
-    if(GLEW_FOUND)
-        message("Found GLEW")
-        message("GLEW_LIBRARIES: ${GLEW_LIBRARIES}")
-        message("GLEW_LIBRARY_DIRS: ${GLEW_LIBRARY_DIRS}")
-        message("GLEW_INCLUDE_DIRS: ${GLEW_INCLUDE_DIRS}")
-        message("OPENGL_LIBRARIES: ${OPENGL_LIBRARIES}")
+    if(DARWIN_USE_MGL)
+        message("Selecting MGL backend")
+        target_compile_definitions(${PARENT_PROJECT_NAME} PUBLIC ROCKIT_RENDERER_OPENGL_MGL=1)
+        FetchContent_Declare( MGL
+        GIT_REPOSITORY https://github.com/zerotri/mgl
+        GIT_TAG main
+        GIT_SHALLOW TRUE
+        GIT_PROGRESS TRUE
+        )
+
+        FetchContent_MakeAvailable(MGL)
+        FetchContent_GetProperties(MGL)
+
+        target_link_libraries(${PARENT_PROJECT_NAME} PUBLIC mgl )
+        target_compile_definitions(${PARENT_PROJECT_NAME} PUBLIC ROCKIT_USE_MGL=1)
+    else()
+        message("Selecting GLEW loader")
+        find_package(PkgConfig)
+        pkg_check_modules(GLEW REQUIRED glew)
+        if(GLEW_FOUND)
+            message("Found GLEW")
+            message("GLEW_LIBRARIES: ${GLEW_LIBRARIES}")
+            message("GLEW_LIBRARY_DIRS: ${GLEW_LIBRARY_DIRS}")
+            message("GLEW_INCLUDE_DIRS: ${GLEW_INCLUDE_DIRS}")
+            message("OPENGL_LIBRARIES: ${OPENGL_LIBRARIES}")
+
+            target_link_directories(${PARENT_PROJECT_NAME} PUBLIC ${OPENGL_LIBRARY_DIR} ${GLEW_LIBRARY_DIRS} )
+            target_link_libraries(${PARENT_PROJECT_NAME} PUBLIC ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES} )
+            target_include_directories( ${PARENT_PROJECT_NAME} SYSTEM PUBLIC ${OPENGL_INCLUDE_DIRS} ${GLEW_INCLUDE_DIRS} )
+#            target_sources(${PARENT_PROJECT_NAME} PUBLIC ${MODULES_DIR}/platform/sdl/platform_sdl.cpp )
+        endif()
     endif()
 else()
 #    find_package(GLEW REQUIRED)
@@ -76,14 +101,4 @@ endif()
 # find_package(PkgConfig)
 # pkg_check_modules(GLEW REQUIRED glew)
 
-message("OPENGL_INCLUDE_DIRS = ${OPENGL_INCLUDE_DIR}")
-set(OPENGL_INCLUDE_DIR "${OPENGL_INCLUDE_DIR}" PARENT_SCOPE)
-set(GLEW_INCLUDE_DIRS "${GLEW_INCLUDE_DIRS}" PARENT_SCOPE)
-
-# set(OPENGL_LIBRARY_DIR "${OPENGL_LIBRARY_DIR}" PARENT_SCOPE)
-set(GLEW_LIBRARY_DIRS "${GLEW_LIBRARY_DIRS}" PARENT_SCOPE)
-
-set(OPENGL_LIBRARIES "${OPENGL_LIBRARIES}" PARENT_SCOPE)
-set(GLEW_LIBRARIES "${GLEW_LIBRARIES}" PARENT_SCOPE)
-
-set(ROCKIT_DEFINITIONS "${ROCKIT_DEFINITIONS} ROCKIT_RENDERER_OPENGL=1" PARENT_SCOPE)
+target_compile_definitions(${PARENT_PROJECT_NAME} PUBLIC ROCKIT_RENDERER_OPENGL=1)

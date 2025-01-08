@@ -5,13 +5,24 @@
 #include <vector>
 #include <map>
 
-#define ROCKIT_DISABLE_CMDBUF (0)
+//#define ROCKIT_DISABLE_CMDBUF (0)
+#define ROCKIT_DISABLE_CMDBUF (1)
 // #include <SDL2/SDL_opengl.h>
 #ifdef __APPLE__
+//    # define __gl_h_
+    # define GL_DO_NOT_WARN_IF_MULTI_GL_VERSION_HEADERS_INCLUDED
     #define GL_SILENCE_DEPRECATION
+    #ifdef ROCKIT_USE_MGL
+
+    #include <OpenGL/gl3.h>
+    #include <OpenGL/gl.h>
+        extern "C" {
+        #include "MGLContext.h"
+        }
+        #include "MGLRenderer.h"
+    #else
     #include <GL/glew.h>
-//    #include "OpenGL/gl3.h"
-//    #include "OpenGL/gl.h"
+    #endif
 #else
     #include <GL/glew.h>
     #include <GL/gl.h>
@@ -25,16 +36,16 @@ void logGlErrors()
         const char* errorString = nullptr;
         switch(err)
         {
-            case GL_INVALID_ENUM: errorString = "Invalid Enum"; break;
-            case GL_INVALID_VALUE: errorString = "Invalid Value"; break;
-            case GL_INVALID_OPERATION: errorString = "Invalid Operation"; break;
-            case GL_STACK_OVERFLOW: errorString = "Stack Overflow"; break;
-            case GL_STACK_UNDERFLOW: errorString = "Stack Underflow"; break;
-            case GL_OUT_OF_MEMORY: errorString = "Out of Memory"; break;
+            case GL_INVALID_ENUM: errorString = "GL Invalid Enum"; break;
+            case GL_INVALID_VALUE: errorString = "GL Invalid Value"; break;
+            case GL_INVALID_OPERATION: errorString = "GL Invalid Operation"; break;
+            case GL_STACK_OVERFLOW: errorString = "GL Stack Overflow"; break;
+            case GL_STACK_UNDERFLOW: errorString = "GL Stack Underflow"; break;
+            case GL_OUT_OF_MEMORY: errorString = "GL Out of Memory"; break;
         }
 
         Rockit::Platform::LogError("Main", "OpenGL Error: %s", errorString);
-        throw std::runtime_error("");
+        throw std::runtime_error(errorString);
     }
 }
 
@@ -130,12 +141,13 @@ namespace Rockit
     class OpenGLRenderer : public Renderer
     {
     protected:
-        std::map<uint64_t, ShaderDescription> shaders;
+        std::map<uint64_t, ShaderDescription> shaderDescriptions;
     public:
         OpenGLRenderer()
         {
             backendApi = Renderer::Backend::OpenGL;
 
+#ifndef ROCKIT_USE_MGL
             auto init_res = glewInit();
             if(init_res != GLEW_OK)
             {
@@ -145,6 +157,7 @@ namespace Rockit
             {
                 Platform::LogInfo("Renderer", "Successfully initialized glew");
             }
+#endif
         };
         ~OpenGLRenderer() override = default;
 
@@ -200,7 +213,7 @@ namespace Rockit
                         cmdAddress += sizeof(RendererCommand_SetPipeline);
                     } break;
                     case RendererCommands::Bind: {
-//                        Platform::LogInfo("CommandBuffer", "Bind");
+                        Platform::LogDebug("CommandBuffer", "Bind");
                         RendererCommand_Bind* bindCommand = (RendererCommand_Bind*) cmdAddress;
                         GLCommand_Bind(bindCommand->bindings);
                         cmdAddress += sizeof(RendererCommand_Bind);
@@ -210,6 +223,12 @@ namespace Rockit
                         RendererCommand_Draw* drawCommand = (RendererCommand_Draw*) cmdAddress;
                         GLCommand_Draw(drawCommand->start, drawCommand->vertices, drawCommand->instances);
                         cmdAddress += sizeof(RendererCommand_Draw);
+                    } break;
+                    case RendererCommands::DrawIndexed: {
+                        Platform::LogDebug("CommandBuffer", "DrawIndexed");
+                        RendererCommand_DrawIndexed* command = (RendererCommand_DrawIndexed*) cmdAddress;
+                        GLCommand_DrawIndexed(command->indexBuffer, command->start, command->indices, command->instances);
+                        cmdAddress += sizeof(RendererCommand_DrawIndexed);
                     } break;
                     case RendererCommands::Submit: {
                         Platform::LogDebug("CommandBuffer", "Submit");
@@ -227,7 +246,7 @@ namespace Rockit
                         Platform::LogDebug("CommandBuffer", "Exiting command buffer execution");
                         Platform::LogDebug("CommandBuffer", "-------");
                         return;
-                    } break;
+                    }
                 }
                 logGlErrors();
             }
@@ -235,7 +254,7 @@ namespace Rockit
 
         void UpdateBuffer(CommandBuffer &commandBuffer, BufferHandle buffer, uint32_t size, void* data) override
         {
-//            Platform::LogInfo("Renderer", "UpdateBuffer %d", sizeof(RendererCommand_UpdateBuffer));
+            Platform::LogDebug("Renderer", "UpdateBuffer %d", sizeof(RendererCommand_UpdateBuffer));
 #if ROCKIT_DISABLE_CMDBUF == 0
             RendererCommand_UpdateBuffer *dataPointer = (RendererCommand_UpdateBuffer*) (commandBuffer.bufferStart + commandBuffer.offset);
             dataPointer->command = RendererCommands::UpdateBuffer;
@@ -249,7 +268,7 @@ namespace Rockit
         }
         void BeginFrame(CommandBuffer &buffer) override
         {
-//            Platform::LogInfo("Renderer", "BeginFrame %d", sizeof(RendererCommand_BeginFrame));
+            Platform::LogDebug("Renderer", "BeginFrame %d", sizeof(RendererCommand_BeginFrame));
 #if ROCKIT_DISABLE_CMDBUF == 0
             RendererCommand_BeginFrame *dataPointer = (RendererCommand_BeginFrame*) (buffer.bufferStart + buffer.offset);
             dataPointer->command = RendererCommands::BeginFrame;
@@ -261,7 +280,7 @@ namespace Rockit
 
         void SetPipeline(CommandBuffer &commandBuffer, Renderer::Pipeline pipeline) override
         {
-//            Platform::LogInfo("Renderer", "SetPipeline %d", sizeof(RendererCommand_SetPipeline));
+            Platform::LogDebug("Renderer", "SetPipeline %d: %i", sizeof(RendererCommand_SetPipeline), pipeline.shader.handle);
 #if ROCKIT_DISABLE_CMDBUF == 0
             RendererCommand_SetPipeline *dataPointer = (RendererCommand_SetPipeline*) (commandBuffer.bufferStart + commandBuffer.offset);
             dataPointer->command = RendererCommands::SetPipeline;
@@ -274,7 +293,7 @@ namespace Rockit
         };
         void Bind(CommandBuffer &commandBuffer, Bindings bindings) override
         {
-//            Platform::LogInfo("Renderer", "Bind %d", sizeof(RendererCommand_Bind));
+            Platform::LogDebug("Renderer", "Bind %d", sizeof(RendererCommand_Bind));
 #if ROCKIT_DISABLE_CMDBUF == 0
             RendererCommand_Bind *dataPointer = (RendererCommand_Bind*) (commandBuffer.bufferStart + commandBuffer.offset);
             dataPointer->bindings = bindings;
@@ -284,9 +303,12 @@ namespace Rockit
             GLCommand_Bind(bindings);
 #endif
         };
-        void Draw(CommandBuffer &buffer, int32_t start, int32_t vertices, int32_t instances) override
+        void Draw(CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances) override
         {
-//            Platform::LogInfo("Renderer", "Draw %d", sizeof(RendererCommand_Draw));
+            Platform::LogDebug("Renderer", "Draw %d: [%i, %i, %i]", sizeof(RendererCommand_Draw),
+                              start, vertices, instances);
+            if(vertices == 0) return;
+
 #if ROCKIT_DISABLE_CMDBUF == 0
             RendererCommand_Draw *dataPointer = (RendererCommand_Draw*) (buffer.bufferStart + buffer.offset);
             dataPointer->command = RendererCommands::Draw;
@@ -298,9 +320,25 @@ namespace Rockit
             GLCommand_Draw(start, vertices, instances);
 #endif
         };
+        void DrawIndexed(CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances) override
+        {
+            Platform::LogDebug("Renderer", "DrawIndexed %d: [%i, %i, %i]", sizeof(RendererCommand_DrawIndexed),
+                               start, indices, instances);
+#if ROCKIT_DISABLE_CMDBUF == 0
+            RendererCommand_DrawIndexed *dataPointer = (RendererCommand_DrawIndexed*) (buffer.bufferStart + buffer.offset);
+            dataPointer->command = RendererCommands::DrawIndexed;
+            dataPointer->start = start;
+            dataPointer->indices = indices;
+            dataPointer->instances = instances;
+            dataPointer->indexBuffer = indexBuffer;
+            buffer.offset += sizeof(RendererCommand_DrawIndexed);
+#else
+            GLCommand_DrawIndexed(indexBuffer, start, indices, instances);
+#endif
+        }
         void Submit(CommandBuffer &buffer) override
         {
-//            Platform::LogInfo("Renderer", "Submit %d", sizeof(RendererCommand_Submit));
+            Platform::LogDebug("Renderer", "Submit %d", sizeof(RendererCommand_Submit));
 #if ROCKIT_DISABLE_CMDBUF == 0
             RendererCommand_Submit *dataPointer = (RendererCommand_Submit*) (buffer.bufferStart + buffer.offset);
             dataPointer->command = RendererCommands::Submit;
@@ -311,7 +349,7 @@ namespace Rockit
         };
         void EndFrame(CommandBuffer &buffer) override
         {
-//            Platform::LogInfo("Renderer", "EndFrame %d", sizeof(RendererCommand_EndFrame));
+            Platform::LogDebug("Renderer", "EndFrame %d", sizeof(RendererCommand_EndFrame));
 #if ROCKIT_DISABLE_CMDBUF == 0
             RendererCommand_EndFrame *dataPointer = (RendererCommand_EndFrame*) (buffer.bufferStart + buffer.offset);
             dataPointer->command = RendererCommands::EndFrame;
@@ -385,12 +423,12 @@ namespace Rockit
 
             if(newFormat != Texture::Format::None)
             {
-                Platform::LogInfo("RendererOpenGL", "Creating new texture of size %d, %d",
-                                  description.width, description.height);
-                internalFormat = GL_RGBA; //dataFormat;
+                Platform::LogDebug("RendererOpenGL", "Creating new texture of size %d, %d named %s",
+                                  description.width, description.height, description.name);
+                internalFormat = GL_RGBA8; //dataFormat;
                 glGenTextures(1, &textureId);
 
-                Platform::LogInfo("RendererOpenGL", "TextureId %d", textureId);
+                Platform::LogDebug("RendererOpenGL", "TextureId %d", textureId);
 //                glActiveTexture(GL_TEXTURE0);
                 glBindTexture(GL_TEXTURE_2D, textureId);
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -405,6 +443,67 @@ namespace Rockit
             }
 
             return { .handle = textureId };
+        }
+        void __printProgramParameters(GLint programId)
+        {
+            // List attributes and uniforms
+            GLint i;
+            GLint count;
+
+            GLint size; // size of the variable
+            GLenum type; // type of the variable (float, vec3 or mat4, etc)
+
+            const GLsizei bufSize = 16; // maximum name length
+            GLchar name[bufSize]; // variable name in GLSL
+            GLsizei length; // name length
+#ifndef ROCKIT_USE_MGL
+            glGetProgramiv(programId, GL_ACTIVE_ATTRIBUTES, &count);
+            Platform::LogInfo("OGLRenderer", "Active Attributes: %d", count);
+
+            for (i = 0; i < count; i++)
+            {
+                glGetActiveAttrib(programId, (GLuint)i, bufSize, &length, &size, &type, name);
+
+                Platform::LogInfo("OGLRenderer", "Attribute #%d Type: %u Name: %s", i, type, name);
+            }
+
+            glGetProgramiv(programId, GL_ACTIVE_UNIFORMS, &count);
+            Platform::LogInfo("OGLRenderer", "Active Uniforms: %d", count);
+
+            for (i = 0; i < count; i++)
+            {
+                glGetActiveUniform(programId, (GLuint)i, bufSize, &length, &size, &type, name);
+
+                Platform::LogInfo("OGLRenderer", "Uniform #%d Type: %u Name: %s", i, type, name);
+            }
+#endif // ROCKIT_USE_MGL
+        }
+        Format getFormatFromGLenum(GLenum uniformType)
+        {
+            switch(uniformType)
+            {
+                case GL_FLOAT: return Format::Float;
+                case GL_FLOAT_VEC2: return Format::Float2;
+                case GL_FLOAT_VEC3: return Format::Float3;
+                case GL_FLOAT_VEC4: return Format::Float4;
+                case GL_DOUBLE: return Format::None;
+                case GL_DOUBLE_VEC2: return Format::None;
+                case GL_DOUBLE_VEC3: return Format::None;
+                case GL_DOUBLE_VEC4: return Format::None;
+                case GL_INT: return Format::None;
+                case GL_INT_VEC2: return Format::None;
+                case GL_INT_VEC3: return Format::None;
+                case GL_INT_VEC4: return Format::None;
+                case GL_UNSIGNED_INT: return Format::None;
+                case GL_UNSIGNED_INT_VEC2: return Format::None;
+                case GL_UNSIGNED_INT_VEC3: return Format::None;
+                case GL_UNSIGNED_INT_VEC4: return Format::None;
+                case GL_BOOL: return Format::None;
+                case GL_BOOL_VEC2: return Format::None;
+                case GL_BOOL_VEC3: return Format::None;
+                case GL_BOOL_VEC4: return Format::None;
+                default: return Format::None;
+            }
         }
         ShaderHandle CreateShader(ShaderDescription description) override
         {
@@ -441,16 +540,64 @@ namespace Rockit
             auto programId = glCreateProgram();
             glAttachShader(programId, vertexShaderId);
             glAttachShader(programId, fragmentShaderId);
-            glBindAttribLocation(programId, 0, "aPos");
-            glLinkProgram(programId);
 
+            assert(description.uniformCount <= 8);
+            for(int uniformIndex = 0; uniformIndex < description.uniformCount; uniformIndex++)
+            {
+                glBindAttribLocation(programId, 0, description.uniforms[uniformIndex].name);
+            }
+            glLinkProgram(programId);
             logGlErrors();
 
-            glGetProgramiv(programId, GL_LINK_STATUS, &success);
-            if(!success) {
-                glGetProgramInfoLog(programId, 512, nullptr, infoLog);
-                Platform::LogError("Main", "Error building shader program: %s", infoLog);
+            Platform::LogInfo("Main", "Created Shader %i: %s", programId, description.name);
+
+            GLsizei bufferSize = 16;
+            GLchar nameBuffer[bufferSize];
+            GLsizei nameLength = 0;
+
+            GLint uniformCount = 0;
+            GLint uniformSize = 0; // size of the variable
+            GLenum uniformType = 0; // type of the variable (float, vec3 or mat4, etc)
+#ifndef ROCKIT_USE_MGL
+            glGetProgramiv(programId, GL_ACTIVE_UNIFORMS, &uniformCount);
+
+            description.uniformCount = uniformCount;
+            for (uint8_t i = 0; i < uniformCount; i++)
+            {
+                glGetActiveUniform(programId, (GLuint)i, bufferSize, &nameLength, &uniformSize, &uniformType, nameBuffer);
+                description.uniforms[i].name = strdup(nameBuffer);
+                description.uniforms[i].size = uniformSize;
+                description.uniforms[i].type = getFormatFromGLenum(uniformType);
+                description.uniforms[i].handle = {.shader = static_cast<uint16_t>(programId), .flags = 1, .location = i};
+
+                Platform::LogInfo("OGLRenderer", "Uniform #%d Type: %u Name: %s", i, uniformType, nameBuffer);
             }
+
+            GLint attributeCount = 0;
+            GLint attributeSize = 0; // size of the variable
+            GLenum attributeType = 0; // type of the variable (float, vec3 or mat4, etc)
+
+            glGetProgramiv(programId, GL_ACTIVE_ATTRIBUTES, &attributeCount);
+
+            description.attributeCount = attributeCount;
+            for (uint8_t i = 0; i < attributeCount; i++)
+            {
+                glGetActiveAttrib(programId, (GLuint)i, bufferSize, &nameLength, &attributeSize, &attributeType, nameBuffer);
+                description.uniforms[i].name = strdup(nameBuffer);
+                description.uniforms[i].size = attributeSize;
+                description.uniforms[i].type = getFormatFromGLenum(attributeType);
+                description.uniforms[i].handle = {.shader = static_cast<uint16_t>(programId), .flags = 1, .location = i};
+
+                Platform::LogInfo("OGLRenderer", "Attribute #%d Type: %u Name: %s", i, attributeType, nameBuffer);
+            }
+
+            __printProgramParameters(programId);
+#endif // ROCKIT_USE_MGL
+//            glGetProgramiv(programId, GL_LINK_STATUS, &success);
+//            if(!success) {
+//                glGetProgramInfoLog(programId, 512, nullptr, infoLog);
+//                Platform::LogError("Main", "Error building shader program: %s", infoLog);
+//            }
 
 //            glDeleteShader(vertexShaderId);
 //            glDeleteShader(fragmentShaderId);
@@ -458,19 +605,56 @@ namespace Rockit
             logGlErrors();
 
             auto shader = ShaderHandle{ .handle = static_cast<uint64_t>(programId) };
-            shaders[shader.handle] = description;
+            shaderDescriptions[shader.handle] = description;
 
             return shader;
         };
         void DestroyShader(ShaderHandle shader) override
         {
-            auto element = shaders.find(shader.handle);
-            shaders.erase(element);
+            auto element = shaderDescriptions.find(shader.handle);
+            shaderDescriptions.erase(element);
             glDeleteProgram(static_cast<GLuint>(shader.handle));
             logGlErrors();
         };
+        ShaderUniformHandle FindShaderUniform(ShaderHandle shader, std::string uniformName) override
+        {
+            auto element = shaderDescriptions.find(shader.handle);
+            if(element == shaderDescriptions.end())
+            {
+                // not found
+            }
+            auto description = element->second;
+            for(uint8_t idx = 0; idx < description.uniformCount; idx++)
+            {
+                auto &uniform = description.uniforms[idx];
+                if(uniformName == uniform.name)
+                {
+                    return uniform.handle;
+                }
+            }
+            return {0};
+        }
 
-#define ROCKIT_GL_USE_MAPPED_BUFFERS
+        ShaderAttributeHandle FindShaderAttribute(ShaderHandle shader, std::string attributeName) override
+        {
+            auto element = shaderDescriptions.find(shader.handle);
+            if(element == shaderDescriptions.end())
+            {
+                // not found
+            }
+            auto description = element->second;
+            for(uint8_t idx = 0; idx < description.attributeCount; idx++)
+            {
+                auto &attribute = description.attributes[idx];
+                if(attributeName == attribute.name)
+                {
+                    return attribute.handle;
+                }
+            }
+            return {0};
+        }
+
+//#define ROCKIT_GL_USE_MAPPED_BUFFERS
 
         BufferHandle CreateBuffer(BufferDescription description) override
         {
@@ -479,16 +663,20 @@ namespace Rockit
             GLuint arrayId = 0;
             glGenBuffers(1, &bufferId);
             logGlErrors();
-            glBindBuffer(GL_ARRAY_BUFFER, bufferId);
+            auto bufferType = 0;
+
+            bufferType = GL_ARRAY_BUFFER;
+            glBindBuffer(bufferType, bufferId);
             logGlErrors();
 #ifndef ROCKIT_GL_USE_MAPPED_BUFFERS
-            glBufferData(GL_ARRAY_BUFFER, description.size, description.data, GL_DYNAMIC_DRAW);
+            glBufferData(bufferType, description.size, description.data, GL_DYNAMIC_DRAW);
+            logGlErrors();
 #else
-            glBufferData(GL_ARRAY_BUFFER, sizeof(float)*65535, description.data, GL_DYNAMIC_DRAW);
+            glBufferData(bufferType, sizeof(float)*65535, description.data, GL_DYNAMIC_DRAW);
             logGlErrors();
 #endif
 
-            glBindBuffer(GL_ARRAY_BUFFER, 0);
+            glBindBuffer(bufferType, 0);
             logGlErrors();
             glGenVertexArrays(1, &arrayId);
 
@@ -499,30 +687,38 @@ namespace Rockit
         void GlCommand_UpdateBuffer(BufferHandle buffer, uint32_t size, void* data)
         {
             buffer.size = size;
-            glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(buffer.handle));
-            logGlErrors();
 #ifndef ROCKIT_GL_USE_MAPPED_BUFFERS
-            glBufferData(GL_ARRAY_BUFFER, size, data, GL_DYNAMIC_DRAW);
+            if(buffer.type == BufferType::Vertex) {
+                glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(buffer.handle));
+                logGlErrors();
+                glBufferData(GL_ARRAY_BUFFER, size, data, GL_DYNAMIC_DRAW);
+                logGlErrors();
+                glBindBuffer(GL_ARRAY_BUFFER, 0);
+                logGlErrors();
+            } else if(buffer.type == BufferType::Index) {
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLuint>(buffer.handle));
+                logGlErrors();
+                glBufferData(GL_ELEMENT_ARRAY_BUFFER, size, data, GL_DYNAMIC_DRAW);
+                logGlErrors();
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+            }
+            logGlErrors();
 #else
             void *mappedBufferPtr = glMapBuffer(GL_ARRAY_BUFFER, GL_WRITE_ONLY);
             memcpy(mappedBufferPtr, data, size);
             glUnmapBuffer(GL_ARRAY_BUFFER);
             logGlErrors();
 #endif
-            glBindBuffer(GL_ARRAY_BUFFER, 0);
-            logGlErrors();
         };
         void BindBuffer(BufferHandle buffer, uint32_t index, size_t elementSize)
         {
-            logGlErrors();
-            auto bufferId = static_cast<GLint>(buffer.handle);
-            auto arrayId = static_cast<GLint>(buffer.array_handle);
-            auto size = static_cast<GLint>(buffer.size);
-            glBindBuffer(GL_ARRAY_BUFFER, bufferId);
-            logGlErrors();
-            glBindVertexArray(arrayId);
-            logGlErrors();
-            logGlErrors();
+//            auto bufferId = static_cast<GLint>(buffer.handle);
+//            auto arrayId = static_cast<GLint>(buffer.array_handle);
+//            auto size = static_cast<GLint>(buffer.size);
+//            glBindBuffer(GL_ARRAY_BUFFER, bufferId);
+//            logGlErrors();
+//            glBindVertexArray(arrayId);
+//            logGlErrors();
         };
 
         void DestroyBuffer(BufferHandle buffer) override
@@ -533,6 +729,7 @@ namespace Rockit
                 return;
             }
             glDeleteBuffers(1, &handle);
+            logGlErrors();
         };
 
         void GLCommand_BeginFrame()
@@ -562,30 +759,30 @@ namespace Rockit
         {
             auto convertBlendFuncToGlEnum = [](BlendOperationType operation) -> GLenum {
                 switch(operation) {
-                    case Renderer::Add: return GL_FUNC_ADD;
-                    case Renderer::Max: return GL_MAX;
-                    case Renderer::Min: return GL_ADD;
-                    case Renderer::Subtract: return GL_FUNC_SUBTRACT;
-                    case Renderer::ReverseSubtract: return GL_FUNC_REVERSE_SUBTRACT;
+                    case Renderer::BlendOperationType::Add: return GL_FUNC_ADD;
+                    case Renderer::BlendOperationType::Max: return GL_MAX;
+                    case Renderer::BlendOperationType::Min: return GL_ADD;
+                    case Renderer::BlendOperationType::Subtract: return GL_FUNC_SUBTRACT;
+                    case Renderer::BlendOperationType::ReverseSubtract: return GL_FUNC_REVERSE_SUBTRACT;
                 }
             };
             auto convertBlendModeToGlEnum = [](BlendFactorType blend) -> GLenum {
                 switch(blend) {
-                    case Renderer::Zero: return GL_ZERO;
-                    case Renderer::One: return GL_ONE;
-                    case Renderer::SourceColor: return GL_SRC_COLOR;
-                    case Renderer::SourceAlpha: return GL_SRC_ALPHA;
-                    case Renderer::SourceAlphaSaturate: return GL_SRC_ALPHA_SATURATE;
-                    case Renderer::DestinationColor: return GL_DST_COLOR;
-                    case Renderer::DestinationAlpha: return GL_DST_ALPHA;
-                    case Renderer::OneMinusSourceColor: return GL_ONE_MINUS_SRC_COLOR;
-                    case Renderer::OneMinusSourceAlpha: return GL_ONE_MINUS_SRC_ALPHA;
-                    case Renderer::OneMinusDestinationColor: return GL_ONE_MINUS_DST_COLOR;
-                    case Renderer::OneMinusDestionationAlpha: return GL_ONE_MINUS_DST_ALPHA;
-                    case Renderer::ConstantColor: return GL_CONSTANT_COLOR;
-                    case Renderer::ConstantAlpha: return GL_CONSTANT_ALPHA;
-                    case Renderer::OneMinusConstantColor: return GL_ONE_MINUS_CONSTANT_COLOR;
-                    case Renderer::OneMinusConstantAlpha: return GL_ONE_MINUS_CONSTANT_ALPHA;
+                    case Renderer::BlendFactorType::Zero: return GL_ZERO;
+                    case Renderer::BlendFactorType::One: return GL_ONE;
+                    case Renderer::BlendFactorType::SourceColor: return GL_SRC_COLOR;
+                    case Renderer::BlendFactorType::SourceAlpha: return GL_SRC_ALPHA;
+                    case Renderer::BlendFactorType::SourceAlphaSaturate: return GL_SRC_ALPHA_SATURATE;
+                    case Renderer::BlendFactorType::DestinationColor: return GL_DST_COLOR;
+                    case Renderer::BlendFactorType::DestinationAlpha: return GL_DST_ALPHA;
+                    case Renderer::BlendFactorType::OneMinusSourceColor: return GL_ONE_MINUS_SRC_COLOR;
+                    case Renderer::BlendFactorType::OneMinusSourceAlpha: return GL_ONE_MINUS_SRC_ALPHA;
+                    case Renderer::BlendFactorType::OneMinusDestinationColor: return GL_ONE_MINUS_DST_COLOR;
+                    case Renderer::BlendFactorType::OneMinusDestionationAlpha: return GL_ONE_MINUS_DST_ALPHA;
+                    case Renderer::BlendFactorType::ConstantColor: return GL_CONSTANT_COLOR;
+                    case Renderer::BlendFactorType::ConstantAlpha: return GL_CONSTANT_ALPHA;
+                    case Renderer::BlendFactorType::OneMinusConstantColor: return GL_ONE_MINUS_CONSTANT_COLOR;
+                    case Renderer::BlendFactorType::OneMinusConstantAlpha: return GL_ONE_MINUS_CONSTANT_ALPHA;
                 }
             };
             auto shader = static_cast<GLuint>(pipeline.shader.handle);
@@ -607,79 +804,123 @@ namespace Rockit
                 logGlErrors();
             } else {
                 glDisable(GL_BLEND);
+                logGlErrors();
             }
 
             auto& cullType = pipeline.culling;
             switch(cullType) {
-                case Renderer::Front:
+                case Renderer::CullType::Front:
                     glEnable(GL_CULL_FACE);
                     glCullFace(GL_FRONT);
                     break;
-                case Renderer::Back:
+                case Renderer::CullType::Back:
                     glEnable(GL_CULL_FACE);
                     glCullFace(GL_BACK);
                     break;
-                case Renderer::NoCulling:
+                case Renderer::CullType::NoCulling:
                 default:
                     glDisable(GL_CULL_FACE);
                     break;
             }
+            logGlErrors();
         };
+
+        uint32_t get_attribute_size(AttributeType attribute)
+        {
+            switch (attribute) {
+                case AttributeType::Vec2: return 2;
+                case AttributeType::Vec3: return 3;
+                case AttributeType::Uv2: return 2;
+                case AttributeType::Color: return 4;
+                case AttributeType::None:
+                default: return 0; break;
+            }
+        }
+
+        uint32_t calculate_stride(int32_t attributeCount, AttributeType *attributes)
+        {
+            uint32_t stride = 0;
+            assert(attributeCount <= 8);
+            for(int attrIndex = 0; attrIndex < attributeCount; attrIndex++) {
+                auto attrSize = get_attribute_size(attributes[attrIndex]);
+
+                stride += attrSize;
+
+                if(attrSize == 0) break;
+            }
+            return stride * sizeof(float);
+        }
 
         void GLCommand_Bind(Bindings bindings)
         {
-            auto vertexBuffer = bindings.vertexBuffers[0];
             auto texture = bindings.textures[0];
-            auto elementSize = 0;
-            auto uvSize = 0;
 
-            if(bindings.elementType & ElementType::Vec2) {
-                elementSize = 2;
-            } else if(bindings.elementType & ElementType::Vec3) {
-                elementSize = 3;
-            }
-
-            auto hasUv = (bindings.elementType & ElementType::Uv2);
-
-            auto uvOffset = elementSize;
-            if(hasUv) {
-                uvSize = 2;
-            }
-
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, texture.handle);
-            logGlErrors();
-
-            BindBuffer(vertexBuffer, 0, 3);
-            logGlErrors();
-
-            // commenting out temporarily
-            glVertexAttribPointer(0, elementSize, GL_FLOAT, GL_FALSE, (elementSize + uvSize) * sizeof(float), (void*)0);
-            glEnableVertexAttribArray(0);
-            logGlErrors();
-
-            if(hasUv) {
-                glVertexAttribPointer(1, uvSize, GL_FLOAT, GL_FALSE, (elementSize + uvSize) * sizeof(float), (void*)(uvOffset * sizeof(float)));
-                glEnableVertexAttribArray(1);
+            if(texture.handle != 0xffffffffffffffff) {
+                glActiveTexture(GL_TEXTURE0);
+                logGlErrors();
+                glBindTexture(GL_TEXTURE_2D, texture.handle);
                 logGlErrors();
             }
 
-            //            glVertexAttribPointer(index, elementSize, GL_FLOAT, GL_FALSE, elementSize * sizeof(float), (void*)0);
+            auto stride = calculate_stride(bindings.attributeCount, bindings.attributes);
+            uintptr_t elementOffset = 0;
+
+//            BindBuffer(vertexBuffer, 0, 3);
 
 
+            for(int i = 0; i < 8; i++) {
+                auto vertexBuffer = bindings.vertexBuffers[i];
+                if(vertexBuffer.handle == 0) break;
 
+                auto size = static_cast<GLint>(vertexBuffer.size);
+                glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer.handle);
+                logGlErrors();
+                glBindVertexArray(vertexBuffer.array_handle);
+                logGlErrors();
+                auto indexBuffer = bindings.indexBuffers[i];
+                if(indexBuffer.handle != 0) {
+                    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer.handle);
+                }
+            }
 
-//            for (auto vertexBuffer: bindings.vertexBuffers) {
-//                if(!vertexBuffer) return;
-//                vertexBuffer->Bind();
-//            }
-            logGlErrors();
+            assert(bindings.attributeCount <= 8);
+            for(int attrIndex = 0; attrIndex < bindings.attributeCount; attrIndex++)
+            {
+                auto attr = bindings.attributes[attrIndex];
+                if(attr == AttributeType::None) break;
+
+                uintptr_t elementSize = get_attribute_size(attr);
+
+                glEnableVertexAttribArray(attrIndex);
+                logGlErrors();
+                glVertexAttribPointer(attrIndex, elementSize, GL_FLOAT, GL_FALSE, stride, (void*)elementOffset);
+                logGlErrors();
+
+                elementOffset += elementSize * sizeof(float);
+            }
         };
 
         void GLCommand_Draw(int32_t start, int32_t vertices, int32_t instances)
         {
             glDrawArrays(GL_TRIANGLES, start, vertices);
+            logGlErrors();
             glDisableVertexAttribArray(0);
+            logGlErrors();
+        };
+        void GLCommand_DrawIndexed(BufferHandle indexBuffer, int32_t start, int32_t indices, int32_t instances)
+        {
+            // Index buffer
+//            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer.handle);
+
+            // Draw the triangles !
+            glDrawElements(
+                    GL_TRIANGLES,       // mode
+                    indices,            // count
+                    GL_UNSIGNED_SHORT,  // type
+                    (void*)((intptr_t) start)        // element array buffer offset
+            );
+            logGlErrors();
+//            glDisableVertexAttribArray(0);
             logGlErrors();
         };
 

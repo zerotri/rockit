@@ -89,9 +89,38 @@ void* hotload_reload_if_newer(plugin_api* plugin, const char* plugin_name) {
 }
 #endif
 
+//void parseShaderInformation()
+//{
+//
+//}
+
+std::optional<std::vector<uint8_t>> tryLoadFile(std::string filename)
+{
+    std::ifstream file(filename, std::ios::binary);
+    if (file.fail()) {
+        throw std::runtime_error("Error reading 'shaders' table from game.toml");
+    }
+    file.seekg(0, std::ios::end);
+    int fileSize = file.tellg();
+    file.seekg(0, std::ios::beg);
+    fileSize -= file.tellg();
+
+    std::vector<uint8_t> buffer(fileSize);
+    file.read((char *)&(buffer[0]), fileSize);
+    file.close();
+    return buffer;
+}
+
 int main(int argc, char** argv)
 {
-    auto data = toml::parse("game.toml");
+
+    auto fileData = tryLoadFile("game.toml");
+
+    assert(fileData.has_value());
+
+    std::string dataAsString(fileData->begin(), fileData->end());
+    auto data = toml::parse_str(dataAsString);
+//    auto data = toml::parse("game.toml");
 
     int32_t gameMemory = toml::find_or<int32_t>(data, "game", "memory", 1 * 1024 * 1024);
 
@@ -100,10 +129,16 @@ int main(int argc, char** argv)
     int32_t windowHeight = toml::find_or<int32_t>(data, "window", "height", 720);
     int32_t windowScale = toml::find_or<int32_t>(data, "window", "scale", 1);
 
+    if(data.contains("shaders")) {
+        auto shaders = data.at("shaders");
+        if(!shaders.is_table()) throw std::runtime_error("Error reading 'shaders' table from game.toml");
+
+    }
+
     void* game_state = malloc(gameMemory);
     auto game_plugin = argv[1];
 
-    plugin_api plugin = {0};
+    plugin_api plugin = {nullptr};
     Scheduler scheduler;
     Application application({
         .name = windowTitle.c_str(),
@@ -114,7 +149,7 @@ int main(int argc, char** argv)
             auto instance = Application::GetApplicationInstance();
             auto renderer = instance->GetRenderer();
         },
-        .onStart = [&plugin, &game_state] mutable {
+        .onStart = [&plugin, &game_state]() mutable {
             plugin.init(&game_state);
 
             if(game_state == nullptr) {
