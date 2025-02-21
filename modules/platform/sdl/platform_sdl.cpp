@@ -2,7 +2,7 @@
 #include <rockit/platform/platform.h>
 #include <renderer/opengl/renderer_opengl.h>
 #include "platform_sdl.h"
-#include <Tracy/Tracy.hpp>
+#include <tracy/Tracy.hpp>
 
 #include <stdarg.h>
 

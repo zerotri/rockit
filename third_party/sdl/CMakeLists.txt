@@ -55,14 +55,39 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
 #    FetchContent_GetProperties(glslang)
 
     target_link_directories(${PARENT_PROJECT_NAME} PUBLIC ${SDL_LIBRARY_DIRS} )
-    target_link_libraries(${PARENT_PROJECT_NAME} PUBLIC SDL3-static )
+    target_link_libraries(${PARENT_PROJECT_NAME} PUBLIC SDL3-shared )
     target_include_directories( ${PARENT_PROJECT_NAME} PUBLIC ${sdl_SOURCE_DIR}/include )
     target_sources(${PARENT_PROJECT_NAME} PUBLIC ${MODULES_DIR}/platform/sdl/platform_sdl.cpp )
 
 
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    find_package(PkgConfig REQUIRED)
-    pkg_check_modules(SDL2 REQUIRED sdl2)
+    set(SDL_RELEASE "main")
+    set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
+
+    FetchContent_Declare( sdl
+            GIT_REPOSITORY https://github.com/libsdl-org/SDL
+            GIT_TAG "${SDL_RELEASE}"
+            GIT_SHALLOW TRUE
+            GIT_PROGRESS TRUE
+    )
+
+    FetchContent_MakeAvailable(sdl)
+    FetchContent_GetProperties(sdl)
+
+    #    FetchContent_Declare( glslang
+    #            GIT_REPOSITORY https://github.com/KhronosGroup/glslang
+    #            GIT_TAG main
+    #            GIT_SHALLOW TRUE
+    #            GIT_PROGRESS TRUE
+    #    )
+    #
+    #    FetchContent_MakeAvailable(glslang)
+    #    FetchContent_GetProperties(glslang)
+
+    target_link_directories(${PARENT_PROJECT_NAME} PUBLIC ${SDL_LIBRARY_DIRS} )
+    target_link_libraries(${PARENT_PROJECT_NAME} PUBLIC SDL3-shared )
+    target_include_directories( ${PARENT_PROJECT_NAME} PUBLIC ${sdl_SOURCE_DIR}/include )
+    target_sources(${PARENT_PROJECT_NAME} PUBLIC ${MODULES_DIR}/platform/sdl/platform_sdl.cpp )
 endif()
 
 #set(SDL_INCLUDE_DIRS "${sdl_SOURCE_DIR}/include" PARENT_SCOPE)

@@ -52,8 +52,11 @@ namespace Rockit
 
         void _DrawFlush(Rockit::Renderer::TextureHandle textureHandle);
         void _ProcessCommands();
+        void ResetFrame();
+        void ClearFrame();
         void BeginFrame();
         void EndFrame(); // Renderer::TextureHandle textureHandle
+        void EndFrameSkip(int line = 0);
         void DrawClear();
         size_t DrawTriangle2d(Rockit::Vec2 a, Rockit::Vec2 b, Rockit::Vec2 c, float z);
         size_t DrawQuad2d(Rockit::Vec2 a, Rockit::Vec2 b, Rockit::Vec2 c, Rockit::Vec2 d, float z);

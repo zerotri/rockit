@@ -94,7 +94,11 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
         endif()
     endif()
 else()
-#    find_package(GLEW REQUIRED)
+    find_package(GLEW REQUIRED)
+    target_link_directories(${PARENT_PROJECT_NAME} PUBLIC ${OPENGL_LIBRARY_DIR} ${GLEW_LIBRARY_DIRS} )
+    target_link_libraries(${PARENT_PROJECT_NAME} PUBLIC ${OPENGL_LIBRARIES} ${GLEW_LIBRARIES} )
+    target_include_directories( ${PARENT_PROJECT_NAME} SYSTEM PUBLIC ${OPENGL_INCLUDE_DIRS} ${GLEW_INCLUDE_DIRS} )
+
 endif()
 
 # https://github.com/nigels-com/glew/releases/download/glew-2.2.0/glew-2.2.0-win32.zip

@@ -12,7 +12,7 @@ FetchContent_Declare( ${PROJECT_NAME}
 FetchContent_GetProperties(${PROJECT_NAME})
 
 if (NOT cuteheaders_POPULATED)
-    FetchContent_Populate(${PROJECT_NAME})
+    FetchContent_MakeAvailable(${PROJECT_NAME})
 
     file(GLOB cute_headers "${cuteheaders_SOURCE_DIR}/*.h")
 

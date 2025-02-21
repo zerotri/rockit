@@ -13,14 +13,15 @@ namespace Rockit
     enum class RendererCommands : uint8_t {
         None = 0,
         UpdateBuffer = 1,
-        BeginFrame = 2,
-        SetPipeline = 3,
-        Bind = 4,
-        Draw = 5,
-        DrawIndexed = 6,
-        Submit = 7,
-        EndFrame = 8,
-        Uniform = 9,
+        ClearFrame = 2,
+        BeginFrame = 3,
+        SetPipeline = 4,
+        Bind = 5,
+        Draw = 6,
+        DrawIndexed = 7,
+        Submit = 8,
+        EndFrame = 9,
+        Uniform = 10,
     };
 
     struct RendererCommand_UpdateBuffer {
@@ -28,6 +29,9 @@ namespace Rockit
         Renderer::BufferHandle buffer;
         uint32_t size;
         void* data;
+    };
+    struct RendererCommand_ClearFrame {
+        RendererCommands command;
     };
     struct RendererCommand_BeginFrame {
         RendererCommands command;
@@ -42,12 +46,14 @@ namespace Rockit
     };
     struct RendererCommand_Draw {
         RendererCommands command;
+        PrimitiveType primitive;
         uint32_t start;
         uint32_t vertices;
         uint32_t instances;
     };
     struct RendererCommand_DrawIndexed {
         RendererCommands command;
+        PrimitiveType primitive;
         Renderer::BufferHandle indexBuffer;
         uint32_t start;
         uint32_t indices;

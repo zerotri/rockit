@@ -3,8 +3,8 @@ project(rockit)
 
 include(CheckSymbolExists)
 
-enable_testing()
-enable_language(OBJC)
+# enable_testing()
+# enable_language(OBJC)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(PARENT_PROJECT_NAME "${PROJECT_NAME}")
@@ -19,8 +19,8 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
      set(ROCKIT_PLATFORM "sdl")
      set(ROCKET_RENDERER "opengl")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    # set(ROCKIT_PLATFORM "sdl")
-    # set(ROCKET_RENDERER "opengl")
+     set(ROCKIT_PLATFORM "sdl")
+     set(ROCKET_RENDERER "opengl")
 endif()
 
 # engine library
@@ -41,7 +41,7 @@ add_library(${PROJECT_NAME}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/window.cpp
 )
 
-add_subdirectory("third_party/clay")
+# add_subdirectory("third_party/clay")
 add_subdirectory("third_party/cute_headers")
 #add_subdirectory("third_party/nanovg")
 add_subdirectory("third_party/zero")
@@ -98,7 +98,8 @@ target_include_directories( ${PROJECT_NAME} PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/modules
 )
 
-target_link_libraries( ${PROJECT_NAME} PUBLIC TracyClient )
+
+target_link_libraries( ${PROJECT_NAME} PUBLIC TracyClient)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     set(EXECUTABLE_TYPE "WIN32")
@@ -130,7 +131,7 @@ set_target_properties(launcher PROPERTIES
 
 # samples
 add_subdirectory("samples/demo")
-add_subdirectory("samples/editor")
-add_subdirectory("samples/test-reloading")
-add_subdirectory("samples/underworld")
-add_subdirectory( tests )
+# add_subdirectory("samples/editor")
+# add_subdirectory("samples/test-reloading")
+# add_subdirectory("samples/underworld")
+# add_subdirectory( tests )

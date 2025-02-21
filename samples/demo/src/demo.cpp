@@ -13,6 +13,10 @@
 #include "rockit/graphics/renderer_cmds.h"
 #include "rockit/graphics/resourcemanager.h"
 
+#include "r2.hpp"
+
+#include "debug_draw.h"
+
 #include <zero/zero_jobs.h>
 
 #define CUTE_PNG_IMPLEMENTATION
@@ -95,6 +99,9 @@ int main(int argc, char **argv)
 
     int count = 0;
 
+    std::string this_is_a_string = "hello"
+                                   ""
+                                   "world";
 
     struct {
         Renderer::CommandBuffer commandBuffer;
@@ -107,6 +114,7 @@ int main(int argc, char **argv)
         uint32_t framesSinceReset = 0;
         Vec2 location = {0.0f, 0.0f};
         bool shouldMoveBackwards = false;
+        SharedPointer<DebugDraw> debugRenderer;
     } state;
 
     testActor.AddBehaviour({
@@ -151,6 +159,8 @@ int main(int argc, char **argv)
             auto renderer = instance->GetRenderer();
             auto resources = instance->GetResourceManager();
 
+            state.debugRenderer = MakeSharedPointer<DebugDraw>(renderer, resources);
+
             std::vector<Renderer::ShaderUniformDescription> uniforms{
                     {.name = "aPos", .size = sizeof(Vec3)},
                     {.name = "aTexCoords", .size = sizeof(Float2)},
@@ -191,6 +201,7 @@ int main(int argc, char **argv)
 
             Platform::LogInfo("", "sizeof RendererCommands: %d", sizeof(RendererCommands));
             Platform::LogInfo("", "sizeof RendererCommand_BeginFrame: %d", sizeof(RendererCommand_BeginFrame));
+//            Platform::SetLogLevel(Rockit::Platform::LogLevel::All);
 
         },
         .onStart = [&scheduler, &entrypoint] {
@@ -207,6 +218,18 @@ int main(int argc, char **argv)
             auto instance = Application::GetApplicationInstance();
             auto renderer = instance->GetRenderer();
             auto r2d = instance->GetRenderer2D();
+            r2d->ResetFrame();
+            auto &debugDraw = *state.debugRenderer;
+
+            debugDraw.begin();
+
+            debugDraw.drawLine(32, 32, 64, 96, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
+            debugDraw.drawLine(32, 64, 32, 96, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
+            debugDraw.drawLine(32, 64, 32, 96, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
+            debugDraw.drawLine(32, 64, 96, 32, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
+            debugDraw.drawLine(32, 64, 96, 32, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
+
+            debugDraw.end();
 
             auto stepSize = M_PI / 180.0;
             auto radius = 0.25;
@@ -264,12 +287,14 @@ int main(int argc, char **argv)
 //        0.844938 [                Renderer|Info    ]: Submit 1
 //        0.844940 [                Renderer|Info    ]: EndFrame 1
 
+#if 1
 #ifdef TEST_R2D
 //            1.099167 [                Renderer|Info    ]: BeginFrame 1
 //            1.099327 [                Renderer|Info    ]: Bind 280
 //            1.099355 [                Renderer|Info    ]: SetPipeline 48
 //            1.099363 [                Renderer|Info    ]: Draw 16
             r2d->BeginFrame();
+            r2d->ClearFrame();
 //            r2d->DrawTriangle2d(
 //                           {location.x - 0.5f, -0.5f},
 //                           {location.x + 0.5f, -0.5f},
@@ -300,17 +325,33 @@ int main(int argc, char **argv)
 
             const float xSpookyGirlSize = 0.714f;
             const float ySpookyGirlSize = 2.0f;
+            Vec2 spookyStart = {xSpookyOffset, ySpookyOffset};
+            Vec2 spookyEnd = { xSpookyGirlSize   + xSpookyOffset, -ySpookyGirlSize + ySpookyOffset};
             auto spookyGirlEnd = r2d->DrawTexturedQuad2d(
-                     {                     xSpookyOffset, ySpookyOffset},
-                     { xSpookyGirlSize   + xSpookyOffset, ySpookyOffset},
-                     { xSpookyGirlSize   + xSpookyOffset, -ySpookyGirlSize + ySpookyOffset},
-                     {                     xSpookyOffset, -ySpookyGirlSize + ySpookyOffset},
+                    spookyStart, { spookyEnd.x, spookyStart.y},
+                    spookyEnd, {spookyStart.x, spookyEnd.y},
                      0.0f, state.spookyGirl);
             auto spookyGirlSize = spookyGirlEnd - bitsEnd;
 
-            r2d->DrawRect2d({35, 40}, { 25, 64}, 0.0);
+            r2d->DrawRect2d({35, 40}, {25, 64}, 0.0);
 
             r2d->EndFrame(); // state.textureHandle
+
+            r2d->BeginFrame();
+
+            float b_xOffset = 2.0 + radius * sin(time_mod * stepSize);
+            float b_yOffset = radius * cos(time_mod * stepSize);
+
+            r2d->DrawTexturedQuad2d(
+
+                    {-1.0f * scale + b_xOffset, -1.0f * scale + b_yOffset},
+                    {-1.0f * scale + b_xOffset, -1.0f * scale + b_yOffset},
+                    {-1.0f * scale + b_xOffset,  -1.0f * scale + b_yOffset},
+                    {-1.0f * scale + b_xOffset,  -1.0f * scale + b_yOffset},
+                    0.0f, state.spookyGirl);
+            Platform::SetLogLevel(Rockit::Platform::LogLevel::All);
+            r2d->EndFrameSkip(176);
+            Platform::SetLogLevel(Rockit::Platform::LogLevel::Info);
 #else
             renderer->BeginFrame(state.commandBuffer);
 //            r2d->DrawTriangle2d(
@@ -384,6 +425,7 @@ int main(int argc, char **argv)
             renderer->EndFrame(state.commandBuffer);
 
             renderer->ExecuteCommandBuffer(state.commandBuffer);
+#endif
 #endif
             state.framesSinceReset++;
         }

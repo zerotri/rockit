@@ -71,10 +71,10 @@ namespace Rockit
 
 #if ROCKIT_RENDERER_OPENGL == 1
 #ifndef ROCKIT_USE_MGL
-            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 4 );
+            SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 3 );
             SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 1 );
             SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE );
-            glContext = SDL_GL_CreateContext( windowPtr );
+            glContext = SDL_GL_CreateContext( windowPtr);
             if(glContext == NULL)
             {
                 Platform::LogError("Application", "Error initializing GL Context");
@@ -84,11 +84,13 @@ namespace Rockit
                 Platform::LogInfo("Application", "Successfully initialized GL Context");
             }
 #endif
+#if 0
             void *nswindow = SDL_GetPointerProperty(SDL_GetWindowProperties(windowPtr),
                                                     SDL_PROP_WINDOW_COCOA_WINDOW_POINTER,
                                                     nullptr);
 
             assert (nswindow != nullptr);
+#endif
 #ifdef ROCKIT_USE_MGL
             void * renderer = CppCreateMGLRendererAndBindToContext (nswindow, glm_ctx);
             if (!renderer)

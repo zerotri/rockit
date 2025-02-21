@@ -201,6 +201,11 @@ namespace Rockit
                         GlCommand_UpdateBuffer(data->buffer, data->size, data->data);
                         cmdAddress += sizeof(RendererCommand_UpdateBuffer);
                     } break;
+                    case RendererCommands::ClearFrame: {
+                        Platform::LogDebug("CommandBuffer", "ClearFrame");
+                        GLCommand_ClearFrame();
+                        cmdAddress += sizeof(RendererCommand_ClearFrame);
+                    } break;
                     case RendererCommands::BeginFrame: {
                         Platform::LogDebug("CommandBuffer", "BeginFrame");
                         GLCommand_BeginFrame();
@@ -221,13 +226,13 @@ namespace Rockit
                     case RendererCommands::Draw: {
                         Platform::LogDebug("CommandBuffer", "Draw");
                         RendererCommand_Draw* drawCommand = (RendererCommand_Draw*) cmdAddress;
-                        GLCommand_Draw(drawCommand->start, drawCommand->vertices, drawCommand->instances);
+                        GLCommand_Draw(drawCommand->primitive, drawCommand->start, drawCommand->vertices, drawCommand->instances);
                         cmdAddress += sizeof(RendererCommand_Draw);
                     } break;
                     case RendererCommands::DrawIndexed: {
                         Platform::LogDebug("CommandBuffer", "DrawIndexed");
                         RendererCommand_DrawIndexed* command = (RendererCommand_DrawIndexed*) cmdAddress;
-                        GLCommand_DrawIndexed(command->indexBuffer, command->start, command->indices, command->instances);
+                        GLCommand_DrawIndexed(command->primitive, command->indexBuffer, command->start, command->indices, command->instances);
                         cmdAddress += sizeof(RendererCommand_DrawIndexed);
                     } break;
                     case RendererCommands::Submit: {
@@ -264,6 +269,17 @@ namespace Rockit
             commandBuffer.offset += sizeof(RendererCommand_UpdateBuffer);
 #else
             GlCommand_UpdateBuffer(buffer, size, data);
+#endif
+        }
+        void ClearFrame(CommandBuffer &buffer) override
+        {
+            Platform::LogDebug("Renderer", "ClearFrame %d", sizeof(RendererCommand_ClearFrame));
+#if ROCKIT_DISABLE_CMDBUF == 0
+            RendererCommand_ClearFrame *dataPointer = (RendererCommand_ClearFrame*) (buffer.bufferStart + buffer.offset);
+            dataPointer->command = RendererCommands::ClearFrame;
+            buffer.offset += sizeof(RendererCommand_ClearFrame);
+#else
+            GLCommand_ClearFrame();
 #endif
         }
         void BeginFrame(CommandBuffer &buffer) override
@@ -303,7 +319,7 @@ namespace Rockit
             GLCommand_Bind(bindings);
 #endif
         };
-        void Draw(CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances) override
+        void Draw(PrimitiveType primitiveType, CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances) override
         {
             Platform::LogDebug("Renderer", "Draw %d: [%i, %i, %i]", sizeof(RendererCommand_Draw),
                               start, vertices, instances);
@@ -312,28 +328,30 @@ namespace Rockit
 #if ROCKIT_DISABLE_CMDBUF == 0
             RendererCommand_Draw *dataPointer = (RendererCommand_Draw*) (buffer.bufferStart + buffer.offset);
             dataPointer->command = RendererCommands::Draw;
+            dataPointer->primitive = primitiveType;
             dataPointer->start = start;
             dataPointer->vertices = vertices;
             dataPointer->instances = instances;
             buffer.offset += sizeof(RendererCommand_Draw);
 #else
-            GLCommand_Draw(start, vertices, instances);
+            GLCommand_Draw(primitiveType, start, vertices, instances);
 #endif
         };
-        void DrawIndexed(CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances) override
+        void DrawIndexed(PrimitiveType primitiveType, CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances) override
         {
             Platform::LogDebug("Renderer", "DrawIndexed %d: [%i, %i, %i]", sizeof(RendererCommand_DrawIndexed),
                                start, indices, instances);
 #if ROCKIT_DISABLE_CMDBUF == 0
             RendererCommand_DrawIndexed *dataPointer = (RendererCommand_DrawIndexed*) (buffer.bufferStart + buffer.offset);
             dataPointer->command = RendererCommands::DrawIndexed;
+            dataPointer->primitive = primitiveType;
             dataPointer->start = start;
             dataPointer->indices = indices;
             dataPointer->instances = instances;
             dataPointer->indexBuffer = indexBuffer;
             buffer.offset += sizeof(RendererCommand_DrawIndexed);
 #else
-            GLCommand_DrawIndexed(indexBuffer, start, indices, instances);
+            GLCommand_DrawIndexed(primitiveType, indexBuffer, start, indices, instances);
 #endif
         }
         void Submit(CommandBuffer &buffer) override
@@ -686,6 +704,7 @@ namespace Rockit
 
         void GlCommand_UpdateBuffer(BufferHandle buffer, uint32_t size, void* data)
         {
+            Platform::LogDebug("GLCommand::UpdateBuffer", "[%i, %i, %p]", buffer.handle, size, data);
             buffer.size = size;
 #ifndef ROCKIT_GL_USE_MAPPED_BUFFERS
             if(buffer.type == BufferType::Vertex) {
@@ -732,6 +751,13 @@ namespace Rockit
             logGlErrors();
         };
 
+        void GLCommand_ClearFrame()
+        {
+            glClearColor( 0.f, 0.6f, 0.7f, 1.f );
+            logGlErrors();
+            glClear( GL_COLOR_BUFFER_BIT );
+            logGlErrors();
+        }
         void GLCommand_BeginFrame()
         {
 //            glMatrixMode(GL_PROJECTION);
@@ -743,10 +769,6 @@ namespace Rockit
 //            glMatrixMode(GL_MODELVIEW);
 //            logGlErrors();
 //            glOrtho( 0.f, 1280, 720, 0.f, 0.f, 1.f );
-            glClearColor( 0.f, 0.6f, 0.7f, 1.f );
-            logGlErrors();
-            glClear( GL_COLOR_BUFFER_BIT );
-            logGlErrors();
             glEnable(GL_BLEND);
             logGlErrors();
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -757,6 +779,7 @@ namespace Rockit
 
         void GLCommand_SetPipeline(Pipeline pipeline)
         {
+            Platform::LogDebug("GLCommand::SetPipeline", "[%i, %i, %p]", pipeline.shader.handle);
             auto convertBlendFuncToGlEnum = [](BlendOperationType operation) -> GLenum {
                 switch(operation) {
                     case Renderer::BlendOperationType::Add: return GL_FUNC_ADD;
@@ -900,21 +923,57 @@ namespace Rockit
             }
         };
 
-        void GLCommand_Draw(int32_t start, int32_t vertices, int32_t instances)
+        void GLCommand_Draw(PrimitiveType primitiveType, int32_t start, int32_t vertices, int32_t instances)
         {
-            glDrawArrays(GL_TRIANGLES, start, vertices);
+            GLenum primitiveMode = GL_TRIANGLES;
+            switch(primitiveType) {
+                case PrimitiveType::LineList:
+                    primitiveMode = GL_LINES;
+                    break;
+                case PrimitiveType::LineStrip:
+                    primitiveMode = GL_LINE_STRIP;
+                    break;
+                case PrimitiveType::PointList:
+                    primitiveMode = GL_POINTS;
+                    break;
+                case PrimitiveType::TriangleList:
+                    primitiveMode = GL_TRIANGLES;
+                    break;
+                case PrimitiveType::TriangleStrip:
+                    primitiveMode = GL_TRIANGLE_STRIP;
+                    break;
+            }
+            glDrawArrays(primitiveMode, start, vertices);
             logGlErrors();
             glDisableVertexAttribArray(0);
             logGlErrors();
         };
-        void GLCommand_DrawIndexed(BufferHandle indexBuffer, int32_t start, int32_t indices, int32_t instances)
+        void GLCommand_DrawIndexed(PrimitiveType primitiveType, BufferHandle indexBuffer, int32_t start, int32_t indices, int32_t instances)
         {
+            GLenum primitiveMode = GL_TRIANGLES;
+            switch(primitiveType) {
+                case PrimitiveType::LineList:
+                    primitiveMode = GL_LINES;
+                    break;
+                case PrimitiveType::LineStrip:
+                    primitiveMode = GL_LINE_STRIP;
+                    break;
+                case PrimitiveType::PointList:
+                    primitiveMode = GL_POINTS;
+                    break;
+                case PrimitiveType::TriangleList:
+                    primitiveMode = GL_TRIANGLES;
+                    break;
+                case PrimitiveType::TriangleStrip:
+                    primitiveMode = GL_TRIANGLE_STRIP;
+                    break;
+            }
             // Index buffer
 //            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer.handle);
 
             // Draw the triangles !
             glDrawElements(
-                    GL_TRIANGLES,       // mode
+                    primitiveMode,       // mode
                     indices,            // count
                     GL_UNSIGNED_SHORT,  // type
                     (void*)((intptr_t) start)        // element array buffer offset

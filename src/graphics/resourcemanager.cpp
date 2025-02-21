@@ -56,32 +56,11 @@ Optional<Renderer::TextureHandle> ResourceManager::loadTextureFromFile(const std
                                  reinterpret_cast<uint8_t *>(sprite.pix));
 }
 
-Optional<Renderer::ShaderHandle> ResourceManager::loadShaderFromMemory(const std::string &vertexShader,
-                                                                    const std::string &fragmentShader)
+Optional<Renderer::ShaderHandle> ResourceManager::loadShaderFromMemory(
+        const std::string &vertexShaderString,
+        const std::string &fragmentShaderString,
+        std::vector<Renderer::ShaderUniformDescription> uniforms)
 {
-    return {};
-}
-Optional<Renderer::ShaderHandle> ResourceManager::loadShaderFromFile(const std::string &vertexShaderFilename,
-                                                                  const std::string &fragmentShaderFilename)
-{
-    return {};
-}
-Optional<Renderer::ShaderHandle> ResourceManager::loadShaderByName(const std::string& shaderName, std::vector<Renderer::ShaderUniformDescription> uniforms)
-{
-    auto assetPath = "assets/shaders/";
-    auto fragmentShaderName = shaderName + ".fsh.glsl";
-    auto vertexShaderName = shaderName + ".vsh.glsl";
-    auto fragmentShaderPath = assetPath + fragmentShaderName;
-    auto vertexShaderPath = assetPath + vertexShaderName;
-    auto fragmentShaderData = tryLoadFile(fragmentShaderPath);
-    auto vertexShaderData = tryLoadFile(vertexShaderPath);
-    if(!fragmentShaderData.has_value() || !vertexShaderData.has_value())
-    {
-        return {};
-    }
-
-    auto fragmentShaderString = std::string(fragmentShaderData->begin(), fragmentShaderData->end());
-    auto vertexShaderString = std::string(vertexShaderData->begin(), vertexShaderData->end());
     Renderer::ShaderDescription description = {
             .name = "default shader, no tex",
             .vertexShader = { .source = vertexShaderString.c_str() },
@@ -96,5 +75,34 @@ Optional<Renderer::ShaderHandle> ResourceManager::loadShaderByName(const std::st
     // create program from shaders
     auto shader = rendererPtr->CreateShader(description);
     return shader;
+}
+Optional<Renderer::ShaderHandle> ResourceManager::loadShaderFromFile(
+        const std::string &vertexShaderFilename,
+        const std::string &fragmentShaderFilename,
+        std::vector<Renderer::ShaderUniformDescription> uniforms)
+{
+    auto fragmentShaderData = tryLoadFile(fragmentShaderFilename);
+    auto vertexShaderData = tryLoadFile(vertexShaderFilename);
+    if(!fragmentShaderData.has_value() || !vertexShaderData.has_value())
+    {
+        return {};
+    }
+
+    auto fragmentShaderString = std::string(fragmentShaderData->begin(), fragmentShaderData->end());
+    auto vertexShaderString = std::string(vertexShaderData->begin(), vertexShaderData->end());
+
+    return loadShaderFromMemory(vertexShaderString, fragmentShaderString, uniforms);
+}
+Optional<Renderer::ShaderHandle> ResourceManager::loadShaderByName(
+        const std::string& shaderName,
+        std::vector<Renderer::ShaderUniformDescription> uniforms)
+{
+    auto assetPath = "assets/shaders/";
+    auto fragmentShaderName = shaderName + ".fsh.glsl";
+    auto vertexShaderName = shaderName + ".vsh.glsl";
+    auto fragmentShaderPath = assetPath + fragmentShaderName;
+    auto vertexShaderPath = assetPath + vertexShaderName;
+
+    return loadShaderFromFile(vertexShaderPath, fragmentShaderPath, uniforms);
 }
 } // namespace Rockit

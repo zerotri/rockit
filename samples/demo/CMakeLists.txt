@@ -7,6 +7,7 @@ set(PROJECT_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/math.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/drawing.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/objfile.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/r2.cpp
 )
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     set(EXECUTABLE_TYPE "WIN32")

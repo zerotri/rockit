@@ -34,8 +34,8 @@ namespace Rockit {
             auto yScale = xScale / aspectRatio;
 
             Mat4 result = {
-                    yScale, 0.0f, 0.0f, 0.0f,
-                    0.0f, xScale, 0.0f, 0.0f,
+                    (float) yScale, 0.0f, 0.0f, 0.0f,
+                    0.0f, (float) xScale, 0.0f, 0.0f,
                     0.0f, 0.0f, zFarPlane / (zNearPlane - zFarPlane), -1.0f,
                     0.0f, 0.0f, zNearPlane * zFarPlane / (zNearPlane - zFarPlane), 0.0f
             };
@@ -56,17 +56,17 @@ namespace Rockit {
             auto axisNormal = axis.Normal();
             auto temp = axisNormal * (1.0f - angleCos);
             Mat4 rotation = {
-                    angleCos * temp.x * axisNormal.x,
-                    temp.x * axisNormal.y + angleSin * axisNormal.z,
-                    temp.x * axisNormal.z - angleSin * axisNormal.y,
+                    static_cast<float>( angleCos * temp.x * axisNormal.x),
+                    static_cast<float>( temp.x * axisNormal.y + angleSin * axisNormal.z),
+                    static_cast<float>( temp.x * axisNormal.z - angleSin * axisNormal.y),
                     0.0f,
-                    temp.y * axisNormal.x - angleSin * axisNormal.z,
-                    angleCos + temp.y * axisNormal.y,
-                    temp.y * axisNormal.z + angleSin * axisNormal.x,
+                    static_cast<float>( temp.y * axisNormal.x - angleSin * axisNormal.z),
+                    static_cast<float>( angleCos + temp.y * axisNormal.y),
+                    static_cast<float>( temp.y * axisNormal.z + angleSin * axisNormal.x),
                     0.0f,
-                    temp.z * axisNormal.x + angleSin * axisNormal.y,
-                    temp.z * axisNormal.y - angleSin * axisNormal.x,
-                    angleCos + temp.z * axisNormal.z,
+                    static_cast<float>( temp.z * axisNormal.x + angleSin * axisNormal.y),
+                    static_cast<float>( temp.z * axisNormal.y - angleSin * axisNormal.x),
+                    static_cast<float>( angleCos + temp.z * axisNormal.z),
                     0.0f,
                     0.0f, 0.0f, 0.0f, 0.0f
             };

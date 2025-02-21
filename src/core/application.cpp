@@ -1,14 +1,14 @@
 #include <rockit/core/application.h>
 #include <rockit/platform/platform.h>
 #include <iostream>
-#include <Tracy/Tracy.hpp>
+#include <tracy/Tracy.hpp>
 
 #include <cstdint>
 #include <thread>
 #include <chrono>
 #include <iostream>
 #include <iomanip>
-#include <Users/zerotri/Development/rockit/third_party/imgui/imgui_impl_renderer.h>
+#include <imgui_impl_renderer.h>
 
 namespace Rockit {
     void FrameTimer::start() {

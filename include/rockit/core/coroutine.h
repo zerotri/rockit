@@ -6,6 +6,8 @@
 #include <zero/zero_fiber.h>
 #include <queue>
 //#include <tracy/Tracy.hpp>
+#include <atomic>
+#include <variant>
 #include <tracy/TracyC.h>
 
 namespace Rockit {

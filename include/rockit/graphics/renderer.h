@@ -7,6 +7,7 @@
 #include <rockit/graphics/shader.h>
 #include <rockit/graphics/texture.h>
 #include <rockit/graphics/vertexbuffer.h>
+#include "pipeline.h"
 
 namespace Rockit
 {
@@ -244,11 +245,12 @@ namespace Rockit
         virtual void UpdateBuffer(CommandBuffer &commandBuffer, BufferHandle buffer, uint32_t size, void* data) = 0;
         virtual void DestroyBuffer(BufferHandle buffer) = 0;
 
+        virtual void ClearFrame(CommandBuffer &buffer) = 0;
         virtual void BeginFrame(CommandBuffer &buffer) = 0;
         virtual void SetPipeline(CommandBuffer &buffer, Pipeline pipeline) {};
         virtual void Bind(CommandBuffer &buffer, Bindings bindings) {};
-        virtual void Draw(CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances) {};
-        virtual void DrawIndexed(CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances) {};
+        virtual void Draw(PrimitiveType primitiveType, CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances) {};
+        virtual void DrawIndexed(PrimitiveType primitiveType, CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances) {};
         virtual void Submit(CommandBuffer &buffer) {};
         virtual void EndFrame(CommandBuffer &buffer) {};
 

@@ -95,13 +95,23 @@ namespace Rockit {
         inputCommands = renderer->CreateCommandBuffer();
         mainCommandBuffer = renderer->CreateCommandBuffer();
     }
-
-    void Renderer2D::BeginFrame()
+    void Renderer2D::ResetFrame()
     {
         currentVertices = 0;
         currentBufferHead = 0;
         currentTexture = {0xffffffffffffffff};
         drawArray.clear();
+    }
+    void Renderer2D::ClearFrame()
+    {
+        renderer->ClearFrame(mainCommandBuffer);
+    }
+    void Renderer2D::BeginFrame()
+    {
+//        currentVertices = 0;
+//        currentBufferHead = 0;
+//        currentTexture = {0xffffffffffffffff};
+//        drawArray.clear();
         renderer->ResetCommandBuffer(inputCommands);
         renderer->ResetCommandBuffer(mainCommandBuffer);
         renderer->BeginFrame(mainCommandBuffer);
@@ -109,7 +119,7 @@ namespace Rockit {
     void Renderer2D::_ProcessCommands() {
         unsigned char *cmdAddress = inputCommands.bufferStart;
         while(cmdAddress < cmdAddress + inputCommands.offset) {
-            auto command = (Renderer2DCommands)(uint8_t) * cmdAddress;
+            auto command = (Renderer2DCommands)(uint8_t) *cmdAddress;
             switch (command) {
                 case Renderer2DCommands::DrawClear: {
                     r2d_cmd_get_data(data, cmdAddress, DrawClear);
@@ -150,13 +160,27 @@ namespace Rockit {
         renderer->UpdateBuffer(
                 mainCommandBuffer,
                 vertexBuffer,
-                static_cast<uint32_t>(sizeof(DrawingElement) * drawArray.size()),
-                static_cast<void *>(&drawArray[0]));
-        renderer->BeginFrame(mainCommandBuffer);
+                static_cast<uint32_t>(sizeof(DrawingElement) * drawArray.size() - currentBufferHead), // drawArray.size() - currentBufferHead
+                static_cast<void *>(&drawArray[currentBufferHead]));
         _ProcessCommands();
         _DrawFlush(currentTexture);
         renderer->EndFrame(mainCommandBuffer);
         renderer->ExecuteCommandBuffer(mainCommandBuffer);
+    }
+    void Renderer2D::EndFrameSkip(int line)
+    {
+        #define BREAKAT if(line == __LINE__) return;
+
+        BREAKAT r2d_cmd_put_data(None, inputCommands);
+        BREAKAT renderer->UpdateBuffer(
+                mainCommandBuffer,
+                vertexBuffer,
+                static_cast<uint32_t>(sizeof(DrawingElement) * drawArray.size() - currentBufferHead), // drawArray.size() - currentBufferHead
+                static_cast<void *>(&drawArray[currentBufferHead]));
+        BREAKAT _ProcessCommands();
+        BREAKAT _DrawFlush(currentTexture);
+        BREAKAT renderer->EndFrame(mainCommandBuffer);
+        BREAKAT renderer->ExecuteCommandBuffer(mainCommandBuffer);
     }
     void Renderer2D::DrawClear()
     {
@@ -259,7 +283,7 @@ namespace Rockit {
                 },
         });
 
-        renderer->Draw(mainCommandBuffer, currentBufferHead, currentVertices, 1);
+        renderer->Draw(Rockit::PrimitiveType::TriangleList, mainCommandBuffer, currentBufferHead, currentVertices, 1);
         renderer->Submit(mainCommandBuffer);
 
 //        Platform::LogInfo("R2D", "Drawing Array of size %i", drawArray.size());

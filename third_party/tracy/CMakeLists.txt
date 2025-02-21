@@ -1,4 +1,4 @@
-project(sdl2)
+project(tracy)
 include(ExternalProject)
 include(FetchContent)
 
