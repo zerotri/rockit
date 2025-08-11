@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <cassert>
 #include <rockit/core/referencecounter.h>
+#include <rockit/core/function.h>
+#include <functional>
 
 namespace Rockit
 {
@@ -14,6 +16,17 @@ namespace Rockit
         void operator()(Type *Object) const
         {
             delete Object;
+        }
+    };
+
+    template<typename Type>
+    struct LambdaDeleter
+    {
+        LambdaDeleter(TFunction<void(Type*)> &&Lambda) : DeleterFunction(Lambda) {}
+        TFunction<void(Type*)> DeleterFunction;
+        void operator()(Type *Object) const
+        {
+            DeleterFunction(Object);
         }
     };
 
@@ -32,6 +45,33 @@ namespace Rockit
         }
 
         ~ReferenceCountedPointerController() override = default;
+
+        void Delete() override
+        {
+            if(DataPointer != nullptr)
+            {
+                (*static_cast<DeleterType *>(this))(DataPointer);
+            }
+        }
+    };
+
+    template<typename Type, typename DeleterType = LambdaDeleter<Type>>
+    class ReferenceCountedPointerControllerWithLambdaDeleter :
+            public ReferenceCounterControlledBase,
+            public DeleterType
+    {
+    private:
+        Type *DataPointer = nullptr;
+
+    public:
+        typedef void (DeleterFunction)(Type*);
+
+        explicit ReferenceCountedPointerControllerWithLambdaDeleter(Type *DataPointer, DeleterFunction Lambda)
+                : DataPointer(DataPointer), DeleterType(Lambda)
+        {
+        }
+
+        ~ReferenceCountedPointerControllerWithLambdaDeleter() override = default;
 
         void Delete() override
         {
@@ -244,6 +284,13 @@ namespace Rockit
         return SharedPointer<Type>(DataPointer, new ReferenceCountedPointerController<Type>(DataPointer));
     }
 
+//    template<typename Type>
+//    [[maybe_unused]] SharedPointer<Type> MakeSharedPointer(Type *DataPointer, TFunction<Type> DeleterFunction)
+//    {
+//        return SharedPointer<Type>(DataPointer, new ReferenceCountedPointerControllerWithLambdaDeleter<Type>(DataPointer, DeleterFunction));
+//    }
+
+
     template<typename Type, typename... Args>
     [[maybe_unused]] SharedPointer<Type> MakeSharedPointer(Args... args)
     {
@@ -251,9 +298,22 @@ namespace Rockit
         return SharedPointer<Type>(DataPointer, new ReferenceCountedPointerController<Type>(DataPointer));
     }
 
-    template<typename Type, typename DeleterType>
-    [[maybe_unused]] SharedPointer<Type> MakeSharedPointer(Type *DataPointer, DeleterType &&Deleter)
+//    template<typename Type, typename DeleterType>
+//    [[maybe_unused]] SharedPointer<Type> MakeSharedPointer(Type *DataPointer, DeleterType &&Deleter)
+//    {
+//        return SharedPointer<Type>(DataPointer, Deleter);
+//    }
+
+    template<typename Type>
+    using DeleterFuncPointer = void(*)(Type*);
+
+    template<typename Type>
+    [[maybe_unused]] SharedPointer<Type> MakeSharedPointer(Type *DataPointer, DeleterFuncPointer<Type> DeleterFunc)
     {
-        return SharedPointer<Type>(DataPointer, Deleter);
+        return SharedPointer<Type>(DataPointer, new ReferenceCountedPointerControllerWithLambdaDeleter<Type>(DataPointer, DeleterFunc));
     }
+
+
+//    template<typename Type>
+//    MakeSharedPointer(Type *DataPointer, deleterFunc<Type> &&Deleter) -> MakeSharedPointer(Type *DataPointer, DeleterType &&Deleter)
 }

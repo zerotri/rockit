@@ -21,6 +21,7 @@ struct ImGui_ImplRockit_Data
     Rockit::Renderer::BufferHandle          dataBuffer;
     Rockit::Renderer::BufferHandle          indexBuffer;
     Rockit::Renderer::ShaderHandle          shader;
+    Rockit::Renderer::PipelineHandle        pipeline;
 
     ImVector<Rockit::Renderer::Color32>       ColorBuffer;
 
@@ -66,6 +67,30 @@ bool ImGui_ImplRockit_Init(Rockit::SharedPointer<Rockit::Renderer> renderer)
         .type = Rockit::Renderer::BufferType::Index,
         .size = static_cast<uint32_t>(sizeof(ImDrawIdx ) * 65535),
         .data = static_cast<void *>(nullptr)
+    });
+
+    bd->pipeline = renderer->CreatePipeline({
+            .shader = bd->shader,
+            .blend = {
+                    .enabled = true,
+                    .operationRgb = Rockit::Renderer::BlendOperationType::Add,
+                    .sourceRgb = Rockit::Renderer::BlendFactorType::SourceAlpha,
+                    .destinationRgb = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha,
+                    .operationAlpha = Rockit::Renderer::BlendOperationType::Add,
+                    .sourceAlpha = Rockit::Renderer::BlendFactorType::One,
+                    .destinationAlpha = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha
+            },
+            .bindings = {
+                    .vertexBuffers = { bd->dataBuffer },
+                    .indexBuffers = { bd->indexBuffer },
+                    .textures = { {0} },
+                    .attributes = {
+                            {.format = Rockit::Renderer::AttributeFormat::Vec3},
+                            {.format = Rockit::Renderer::AttributeFormat::Color},
+                            {.format = Rockit::Renderer::AttributeFormat::Uv2},
+                    },
+                    .attributeCount = 3,
+            }
     });
 
     return true;
@@ -157,29 +182,8 @@ void ImGui_ImplRockit_RenderDrawData(ImDrawData* draw_data, Rockit::SharedPointe
     // Setup desired state
     ImGui_ImplRockit_SetupRenderState(renderer.Get());
 
-    renderer->Bind(bd->commandBuffer, {
-            .vertexBuffers = { bd->dataBuffer },
-            .indexBuffers = { bd->indexBuffer },
-            .textures = { {0} },
-            .attributes = {
-                    Rockit::Renderer::AttributeType::Vec3,
-                    Rockit::Renderer::AttributeType::Color,
-                    Rockit::Renderer::AttributeType::Uv2,
-            },
-            .attributeCount = 3,
-    });
-    renderer->SetPipeline(bd->commandBuffer, {
-            .shader = bd->shader,
-            .blend = {
-                    .enabled = true,
-                    .operationRgb = Rockit::Renderer::BlendOperationType::Add,
-                    .sourceRgb = Rockit::Renderer::BlendFactorType::SourceAlpha,
-                    .destinationRgb = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha,
-                    .operationAlpha = Rockit::Renderer::BlendOperationType::Add,
-                    .sourceAlpha = Rockit::Renderer::BlendFactorType::One,
-                    .destinationAlpha = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha
-            },
-    });
+//    renderer->Bind(bd->commandBuffer, );
+    renderer->Bind(bd->commandBuffer, bd->pipeline);
 
     // Setup render state structure (for callbacks and custom texture bindings)
     ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
@@ -276,8 +280,8 @@ bool ImGui_ImplRockit_CreateFontsTexture()
     // (Bilinear sampling is required by default. Set 'io.Fonts->Flags |= ImFontAtlasFlags_NoBakedLines' or 'style.AntiAliasedLinesUseTex = false' to allow point/nearest sampling)
     auto texture = renderer->CreateTexture({
         .name = "Imgui Font Atlas",
-        .width = static_cast<uint64_t>(width),
-        .height = static_cast<uint64_t>(height),
+        .width = width,
+        .height = height,
         .format = Rockit::Texture::Format::RGBA8U,
         .pixels = pixels,
     });

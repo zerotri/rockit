@@ -39,6 +39,7 @@ namespace Rockit
         Renderer::CommandBuffer mainCommandBuffer;
         DrawArray drawArray;
         Renderer::TextureHandle currentTexture = {0};
+        Renderer::PipelineHandle pipeline;
 
         Renderer::ShaderHandle defaultShader;
         Renderer::ShaderHandle defaultShaderNoTex;

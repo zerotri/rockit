@@ -19,7 +19,8 @@ namespace Rockit
             NullBackend = 0,
             OpenGL = 1,
             Vulkan = 2,
-            Raylib = 3
+            Raylib = 3,
+            SDL_GPU = 4
         };
 
         enum BufferType {
@@ -28,9 +29,13 @@ namespace Rockit
             Index = 2
         };
 
-        struct CommandBufferHandle { uint64_t handle = 0; };
-        struct ShaderHandle { uint64_t handle = 0; };
-        struct ShaderProgramHandle { uint64_t handle = 0; };
+        struct CommandBufferHandle { uintptr_t handle = 0; };
+        struct ShaderHandle {
+            uintptr_t programHandle = 0;
+            uintptr_t vertexStage = 0;
+            uintptr_t fragmentStage = 0;
+        };
+        struct ShaderProgramHandle { uintptr_t handle = 0; };
         struct ShaderUniformHandle {
             uint16_t shader = 0;
             uint8_t flags = 0;
@@ -41,13 +46,14 @@ namespace Rockit
             uint8_t flags = 0;
             uint8_t location = 0;
         };
-        struct TextureHandle { uint64_t handle = 0; };
+        struct TextureHandle { uintptr_t handle = 0; };
         struct BufferHandle {
-            uint64_t handle = 0;
-            uint64_t array_handle = 0;
+            uintptr_t handle = 0;
+            uintptr_t array_handle = 0;
             uint64_t size = 0;
             BufferType type = BufferType::Vertex;
         };
+        struct PipelineHandle { uintptr_t handle = 0; };
 
         enum class VertexType {
             UInt8,
@@ -61,7 +67,7 @@ namespace Rockit
             Float32,
             Float64,
         };
-        enum class AttributeType {
+        enum class AttributeFormat {
             None = 0,
             Vec2 = 1,
             Vec3 = 2,
@@ -172,13 +178,31 @@ namespace Rockit
         struct TextureDescription
         {
             const char* name = nullptr;
-            uint64_t width;
-            uint64_t height;
+            int32_t width;
+            int32_t height;
             Texture::Format format;
             uint8_t *pixels;
         };
 
-        struct Pipeline
+        struct AttributeDescription
+        {
+            AttributeFormat format;
+            uint32_t slot;
+        };
+
+        struct Bindings
+        {
+            BufferHandle vertexBuffers[8];
+            BufferHandle indexBuffers[8];
+            TextureHandle textures[8];
+            AttributeDescription attributes[8];
+
+            int attributeCount;
+//            size_t elementSize;
+//            ElementType elementType;
+        };
+
+        struct PipelineDescription
         {
             ShaderHandle shader;
             struct {
@@ -191,6 +215,7 @@ namespace Rockit
                 BlendFactorType destinationAlpha;
             } blend;
             CullType culling;
+            Bindings bindings;
         };
 
 //        struct VertexAttributeType
@@ -200,17 +225,6 @@ namespace Rockit
 //            ElementType elementType;
 //        };
 
-        struct Bindings
-        {
-            BufferHandle vertexBuffers[8];
-            BufferHandle indexBuffers[8];
-            TextureHandle textures[8];
-            AttributeType attributes[8];
-            int attributeCount;
-//            size_t elementSize;
-//            ElementType elementType;
-        };
-
         struct Color32
         {
             uint8_t r;
@@ -219,8 +233,30 @@ namespace Rockit
             uint8_t a;
         };
 
+        struct GPUCommands {
+            std::function<void()> BeginFrame;
+            std::function<void()> ClearFrame;
+//            std::function<void(Pipeline pipeline)> SetPipeline;
+            std::function<void(PipelineHandle pipeline)> Bind;
+            std::function<void(PrimitiveType primitiveType, int32_t start, int32_t vertices, int32_t instances)> Draw;
+            std::function<void(PrimitiveType primitiveType, BufferHandle indexBuffer, int32_t start, int32_t indices, int32_t instances)> DrawIndexed;
+            std::function<void(BufferHandle buffer, uint32_t size, void* data)> UpdateBuffer;
+            std::function<void()> Submit;
+            std::function<void()> EndFrame;
+        };
+
+    public:
+        ShaderHandle NullShader = {.programHandle = 0, .vertexStage = 0, .fragmentStage = 0};
+        ShaderProgramHandle NullShaderProgram = {.handle = 0};
+        ShaderUniformHandle NullShaderUniform = {.shader = 0, .flags = 0, .location = 0};
+        ShaderAttributeHandle NullShaderAttribute = {.shader = 0, .flags = 0, .location = 0};
+        TextureHandle NullTexture = {.handle = 0};
+        BufferHandle NullBuffer = {.handle = 0};
+        PipelineHandle NullPipeline = {.handle = 0};
+
     protected:
         Backend backendApi = NullBackend;
+        GPUCommands gpuCommands;
 
     public:
         Renderer() = default;
@@ -228,10 +264,6 @@ namespace Rockit
         Renderer& operator=(const Renderer&) = delete;
         Renderer& operator=(Renderer&&) = delete;
         virtual ~Renderer() {};
-
-        virtual CommandBuffer CreateCommandBuffer() = 0;
-        virtual void ResetCommandBuffer(CommandBuffer &commandBuffer) = 0;
-        virtual void ExecuteCommandBuffer(CommandBuffer commandBuffer) = 0;
 
         virtual TextureHandle CreateTexture(TextureDescription description) = 0;
 //        virtual SharedPointer<RenderTarget> CreateRenderTarget(uint32_t width, uint32_t height) = 0;
@@ -242,19 +274,26 @@ namespace Rockit
         virtual ShaderAttributeHandle FindShaderAttribute(ShaderHandle shader, std::string attributeName) = 0;
 
         virtual BufferHandle CreateBuffer(BufferDescription description) = 0;
-        virtual void UpdateBuffer(CommandBuffer &commandBuffer, BufferHandle buffer, uint32_t size, void* data) = 0;
         virtual void DestroyBuffer(BufferHandle buffer) = 0;
 
-        virtual void ClearFrame(CommandBuffer &buffer) = 0;
-        virtual void BeginFrame(CommandBuffer &buffer) = 0;
-        virtual void SetPipeline(CommandBuffer &buffer, Pipeline pipeline) {};
-        virtual void Bind(CommandBuffer &buffer, Bindings bindings) {};
-        virtual void Draw(PrimitiveType primitiveType, CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances) {};
-        virtual void DrawIndexed(PrimitiveType primitiveType, CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances) {};
-        virtual void Submit(CommandBuffer &buffer) {};
-        virtual void EndFrame(CommandBuffer &buffer) {};
+        virtual PipelineHandle CreatePipeline(PipelineDescription pipeline) = 0;
+
+        // GPU Command Buffers
+        CommandBuffer CreateCommandBuffer();
+        void ResetCommandBuffer(CommandBuffer &commandBuffer);
+        void ExecuteCommandBuffer(CommandBuffer commandBuffer);
+
+        // GPU Command APIs
+        virtual void ClearFrame(CommandBuffer &buffer);
+        virtual void BeginFrame(CommandBuffer &buffer);
+//        virtual void SetPipeline(CommandBuffer &buffer, PipelineHandle pipeline, Bindings bindings);
+        virtual void Bind(CommandBuffer &buffer, PipelineHandle pipeline);
+        virtual void Draw(PrimitiveType primitiveType, CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances);
+        virtual void DrawIndexed(PrimitiveType primitiveType, CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances);
+        virtual void Submit(CommandBuffer &buffer);
+        virtual void EndFrame(CommandBuffer &buffer);
+        virtual void UpdateBuffer(CommandBuffer &commandBuffer, BufferHandle buffer, uint32_t size, void* data);
 
         Backend GetBackendApi() { return backendApi; };
-
     };
 }

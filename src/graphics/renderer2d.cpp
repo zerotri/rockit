@@ -260,28 +260,29 @@ namespace Rockit {
             shader = defaultShaderNoTex;
         }
 
-        renderer->Bind(mainCommandBuffer, {
-                .vertexBuffers = { vertexBuffer },
-                .textures = { textureHandle },
-                .attributes = {
-                        Renderer::AttributeType::Vec3,
-                        Renderer::AttributeType::Uv2,
-                        Renderer::AttributeType::Color
-                },
-                .attributeCount = 3,
-        });
-        renderer->SetPipeline(mainCommandBuffer, {
-                .shader = shader,
-                .blend = {
-                        .enabled = true,
-                        .operationRgb = Rockit::Renderer::BlendOperationType::Add,
-                        .sourceRgb = Rockit::Renderer::BlendFactorType::SourceAlpha,
-                        .destinationRgb = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha,
-                        .operationAlpha = Rockit::Renderer::BlendOperationType::Add,
-                        .sourceAlpha = Rockit::Renderer::BlendFactorType::One,
-                        .destinationAlpha = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha
-                },
-        });
+        pipeline = renderer->CreatePipeline({
+                 .shader = shader,
+                 .blend = {
+                         .enabled = true,
+                         .operationRgb = Rockit::Renderer::BlendOperationType::Add,
+                         .sourceRgb = Rockit::Renderer::BlendFactorType::SourceAlpha,
+                         .destinationRgb = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha,
+                         .operationAlpha = Rockit::Renderer::BlendOperationType::Add,
+                         .sourceAlpha = Rockit::Renderer::BlendFactorType::One,
+                         .destinationAlpha = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha
+                 },
+                 .bindings = {
+                         .vertexBuffers = { vertexBuffer },
+                         .textures = { textureHandle },
+                         .attributes = {
+                                 {.format = Renderer::AttributeFormat::Vec3},
+                                 {.format = Renderer::AttributeFormat::Uv2},
+                                 {.format = Renderer::AttributeFormat::Color}
+                         },
+                         .attributeCount = 3,
+                 }
+         });
+        renderer->Bind(mainCommandBuffer, pipeline);
 
         renderer->Draw(Rockit::PrimitiveType::TriangleList, mainCommandBuffer, currentBufferHead, currentVertices, 1);
         renderer->Submit(mainCommandBuffer);

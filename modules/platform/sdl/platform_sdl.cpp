@@ -1,6 +1,14 @@
 #include <rockit/core/pointer.h>
 #include <rockit/platform/platform.h>
+
+#if ROCKIT_RENDERER_OPENGL == 1
 #include <renderer/opengl/renderer_opengl.h>
+using PlatformRenderer = Rockit::OpenGLRenderer;
+#else
+#include <renderer/sdl_gpu/renderer_sdl_gpu.h>
+using PlatformRenderer = Rockit::SDLGPURenderer;
+#endif
+
 #include "platform_sdl.h"
 #include <tracy/Tracy.hpp>
 
@@ -60,9 +68,8 @@ namespace Rockit
 
 #if ROCKIT_RENDERER_OPENGL == 1
 //            windowPtr->glContext = SDL_GL_CreateContext( windowPtr->windowPtr );
-            renderer = MakeSharedPointer<OpenGLRenderer>();
-
 #endif
+            renderer = MakeSharedPointer<PlatformRenderer>(window);
             assert(renderer.Get() != nullptr);
             return renderer;
         }

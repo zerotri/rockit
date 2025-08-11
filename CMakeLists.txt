@@ -17,7 +17,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     # set_property(TARGET ${PROJECT_NAME} PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
      set(ROCKIT_PLATFORM "sdl")
-     set(ROCKET_RENDERER "opengl")
+     set(ROCKET_RENDERER "sdl3_gpu")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
      set(ROCKIT_PLATFORM "sdl")
      set(ROCKET_RENDERER "opengl")
@@ -33,6 +33,7 @@ add_library(${PROJECT_NAME}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/referencecounter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/resource.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/pipeline.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/renderer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/renderer2d.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/rendertarget.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/resourcemanager.cpp
@@ -71,7 +72,9 @@ endif()
 if(ROCKET_RENDERER STREQUAL "opengl")
     message("Using Renderer: OpenGL")
     add_subdirectory("${CMAKE_SOURCE_DIR}/third_party/opengl")
-#    add_subdirectory("${CMAKE_SOURCE_DIR}/modules/renderer/opengl")
+elseif (ROCKET_RENDERER STREQUAL "sdl3_gpu")
+    message("Using Renderer: SDL GPU")
+#    add_subdirectory("${CMAKE_SOURCE_DIR}/third_party/opengl")
 endif()
 
 set_property(TARGET ${PROJECT_NAME} PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")

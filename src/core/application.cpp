@@ -56,13 +56,13 @@ namespace Rockit {
         resourceManager = new ResourceManager(rendererPtr);
         renderer2dPtr = Platform::CreateRenderer2D(rendererPtr, resourceManager);
 
-        ImGui::CreateContext();
-        ImGui_ImplRockit_Init(rendererPtr);
+        // ImGui::CreateContext();
+        // ImGui_ImplRockit_Init(rendererPtr);
     }
 
     Application::~Application()
     {
-        ImGui_ImplRockit_Shutdown();
+        // ImGui_ImplRockit_Shutdown();
         if(!Platform::Shutdown())
         {
             // Todo(Wynter): we need to handle the error case here
@@ -115,14 +115,14 @@ namespace Rockit {
                 onDisplaySwap(deltaTime);
             }
             bool show = true;
-            ImGui_ImplRockit_NewFrame();
-            ImGui::NewFrame();
-            ImGui::ShowDemoWindow(&show);
-            if(onRenderGui)
-            {
-                onRenderGui();
-            }
-            ImGui::Render();
+            // ImGui_ImplRockit_NewFrame();
+            // ImGui::NewFrame();
+            // ImGui::ShowDemoWindow(&show);
+            // if(onRenderGui)
+            // {
+            //     onRenderGui();
+            // }
+            // ImGui::Render();
 //            ImGui_ImplRockit_RenderDrawData(ImGui::GetDrawData(), rendererPtr);
             Platform::Swap(*this);
 

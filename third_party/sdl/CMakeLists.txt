@@ -32,6 +32,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     set(SDL2_INCLUDE_DIRS "${SDL2_INCLUDE_DIRS}" PARENT_SCOPE)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     set(SDL_RELEASE "main")
+    set(SDL_SHADERCROSS_RELEASE "main")
+    set(SDLSHADERCROSS_VENDORED TRUE)
     set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
 
     FetchContent_Declare( sdl
@@ -44,20 +46,26 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     FetchContent_MakeAvailable(sdl)
     FetchContent_GetProperties(sdl)
 
-#    FetchContent_Declare( glslang
-#            GIT_REPOSITORY https://github.com/KhronosGroup/glslang
-#            GIT_TAG main
-#            GIT_SHALLOW TRUE
-#            GIT_PROGRESS TRUE
-#    )
-#
-#    FetchContent_MakeAvailable(glslang)
-#    FetchContent_GetProperties(glslang)
+    FetchContent_Declare( sdl_shadercross
+            GIT_REPOSITORY https://github.com/libsdl-org/SDL_shadercross
+            GIT_TAG "${SDL_SHADERCROSS_RELEASE}"
+            GIT_SHALLOW TRUE
+            GIT_PROGRESS TRUE
+    )
+
+    FetchContent_MakeAvailable(sdl_shadercross)
+    FetchContent_GetProperties(sdl_shadercross)
+
+    add_dependencies(${PARENT_PROJECT_NAME} SDL3-shared SDL3_shadercross-static)
 
     target_link_directories(${PARENT_PROJECT_NAME} PUBLIC ${SDL_LIBRARY_DIRS} )
-    target_link_libraries(${PARENT_PROJECT_NAME} PUBLIC SDL3-shared )
+    target_link_libraries(${PARENT_PROJECT_NAME} PUBLIC SDL3-shared SDL3_shadercross-static)
+
     target_include_directories( ${PARENT_PROJECT_NAME} PUBLIC ${sdl_SOURCE_DIR}/include )
+    target_include_directories( ${PARENT_PROJECT_NAME} PUBLIC ${sdl_shadercross_SOURCE_DIR}/include )
+
     target_sources(${PARENT_PROJECT_NAME} PUBLIC ${MODULES_DIR}/platform/sdl/platform_sdl.cpp )
+    target_sources(${PARENT_PROJECT_NAME} PUBLIC ${MODULES_DIR}/renderer/sdl_gpu/renderer_sdl_gpu.cpp )
 
 
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")

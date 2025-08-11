@@ -26,6 +26,7 @@ private:
     Rockit::Renderer::BufferHandle vertexBuffer;
 //    Rockit::Renderer::CommandBuffer inputCommands;
     Rockit::Renderer::CommandBuffer mainCommandBuffer;
+    Rockit::Renderer::PipelineHandle pipeline;
 
     uint32_t currentBufferHead = 0;
     uint32_t currentVertices = 0;
@@ -49,6 +50,7 @@ public:
               .size = static_cast<uint32_t>(sizeof(DrawingElement) * drawArray.size()),
               .data = static_cast<void *>(&drawArray[0])
                                               });
+//        pipeline = renderer->CreatePipeline()
 //        inputCommands = renderer->CreateCommandBuffer();
         mainCommandBuffer = renderer->CreateCommandBuffer();
     }
@@ -64,15 +66,16 @@ public:
         renderer->ResetCommandBuffer(mainCommandBuffer);
 
         //        //        0.843696 [                Renderer|Info    ]: Bind 280
-        renderer->Bind(mainCommandBuffer, {
-                .vertexBuffers = { vertexBuffer },
-                .textures = { 0 },
-                .attributes = {
-                        Rockit::Renderer::AttributeType::Vec3,
-                        Rockit::Renderer::AttributeType::Color
-                },
-                .attributeCount = 2,
-        });
+        renderer->Bind(mainCommandBuffer, pipeline);
+//        renderer->Bind(mainCommandBuffer, {
+//                .vertexBuffers = { vertexBuffer },
+//                .textures = { 0 },
+//                .attributes = {
+//                        Rockit::Renderer::AttributeType::Vec3,
+//                        Rockit::Renderer::AttributeType::Color
+//                },
+//                .attributeCount = 2,
+//        });
     }
 
     void end()

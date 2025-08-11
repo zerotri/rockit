@@ -16,27 +16,32 @@ Optional<std::vector<uint8_t>> tryLoadFile(std::string filename)
     file.seekg(0, std::ios::beg);
     fileSize -= file.tellg();
 
-#if ROCKIT_RENDERER_OPENGL_MGL
-    std::string version_string = "#version 460 core\n";
-#else
-    std::string version_string = "#version 410 core\n";
-#endif
-    std::vector<uint8_t> buffer(version_string.begin(), version_string.end());
-    auto writeStart = buffer.size();
-    buffer.resize(writeStart + fileSize);
-    file.read((char *)&(buffer[writeStart]), fileSize);
+//#if ROCKIT_RENDERER_OPENGL_MGL
+//    std::string version_string = "#version 460 core\n";
+//#else
+//    std::string version_string = "#version 410 core\n";
+//#endif
+//    std::vector<uint8_t> buffer(version_string.begin(), version_string.end());
+//    auto writeStart = buffer.size();
+//    buffer.resize(writeStart + fileSize);
+//    file.read((char *)&(buffer[writeStart]), fileSize);
+//    file.close();
+
+    std::vector<uint8_t> buffer;
+    buffer.resize(fileSize);
+    file.read((char *)&(buffer[0]), fileSize);
     file.close();
     return buffer;
 }
 
 namespace Rockit {
 
-Optional<Renderer::TextureHandle> ResourceManager::loadTextureFromMemory(const std::string &name, uint64_t width, uint64_t height, Texture::Format format, uint8_t* pixels)
+Optional<Renderer::TextureHandle> ResourceManager::loadTextureFromMemory(const std::string &name, int32_t width, int32_t height, Texture::Format format, uint8_t* pixels)
 {
     return rendererPtr->CreateTexture({
         .name = name.c_str(),
-        .width = static_cast<uint64_t>(width),
-        .height = static_cast<uint64_t>(height),
+        .width = width,
+        .height = height,
         .format = format,
         .pixels = reinterpret_cast<uint8_t*>(pixels)
     });
@@ -98,8 +103,8 @@ Optional<Renderer::ShaderHandle> ResourceManager::loadShaderByName(
         std::vector<Renderer::ShaderUniformDescription> uniforms)
 {
     auto assetPath = "assets/shaders/";
-    auto fragmentShaderName = shaderName + ".fsh.glsl";
-    auto vertexShaderName = shaderName + ".vsh.glsl";
+    auto fragmentShaderName = shaderName + ".fsh.hlsl";
+    auto vertexShaderName = shaderName + ".vsh.hlsl";
     auto fragmentShaderPath = assetPath + fragmentShaderName;
     auto vertexShaderPath = assetPath + vertexShaderName;
 

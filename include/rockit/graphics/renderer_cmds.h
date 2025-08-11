@@ -36,13 +36,13 @@ namespace Rockit
     struct RendererCommand_BeginFrame {
         RendererCommands command;
     };
-    struct RendererCommand_SetPipeline {
-        RendererCommands command;
-        Renderer::Pipeline pipeline;
-    };
+//    struct RendererCommand_BindPipeline {
+//        RendererCommands command;
+//        Renderer::PipelineHandle pipeline;
+//    };
     struct RendererCommand_Bind {
         RendererCommands command;
-        Renderer::Bindings bindings;
+        Renderer::PipelineHandle pipeline;
     };
     struct RendererCommand_Draw {
         RendererCommands command;

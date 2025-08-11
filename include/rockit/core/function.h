@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 
 // we're cheating a little bit here, aliasing from the STL instead of
 // writing our own implementation. I'd like to change this later but it

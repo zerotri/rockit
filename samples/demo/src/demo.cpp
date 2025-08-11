@@ -201,7 +201,7 @@ int main(int argc, char **argv)
 
             Platform::LogInfo("", "sizeof RendererCommands: %d", sizeof(RendererCommands));
             Platform::LogInfo("", "sizeof RendererCommand_BeginFrame: %d", sizeof(RendererCommand_BeginFrame));
-//            Platform::SetLogLevel(Rockit::Platform::LogLevel::All);
+            Platform::SetLogLevel(Rockit::Platform::LogLevel::All);
 
         },
         .onStart = [&scheduler, &entrypoint] {
@@ -304,8 +304,8 @@ int main(int argc, char **argv)
                        {-1.0f * scale + xOffset, -1.0f * scale + yOffset},
                        {-1.0f * scale + xOffset, -1.0f * scale + yOffset},
                        {-1.0f * scale + xOffset,  -1.0f * scale + yOffset},
-                       {-1.0f * scale + xOffset,  -1.0f * scale + yOffset}, 0.0f,
-                             state.textureHandle);
+                       {-1.0f * scale + xOffset,  -1.0f * scale + yOffset},
+                       0.0f, state.textureHandle);
 
             r2d->DrawTexturedQuad2d(
                        {-0.75f  + xOffset,  -0.5f + yOffset},
@@ -349,9 +349,9 @@ int main(int argc, char **argv)
                     {-1.0f * scale + b_xOffset,  -1.0f * scale + b_yOffset},
                     {-1.0f * scale + b_xOffset,  -1.0f * scale + b_yOffset},
                     0.0f, state.spookyGirl);
-            Platform::SetLogLevel(Rockit::Platform::LogLevel::All);
+            // Platform::SetLogLevel(Rockit::Platform::LogLevel::All);
             r2d->EndFrameSkip(176);
-            Platform::SetLogLevel(Rockit::Platform::LogLevel::Info);
+            // Platform::SetLogLevel(Rockit::Platform::LogLevel::Info);
 #else
             renderer->BeginFrame(state.commandBuffer);
 //            r2d->DrawTriangle2d(

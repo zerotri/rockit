@@ -1,19 +1,5 @@
 #pragma once
-#ifdef __APPLE__
-# define GL_DO_NOT_WARN_IF_MULTI_GL_VERSION_HEADERS_INCLUDED
-#define GL_SILENCE_DEPRECATION
-#ifdef ROCKIT_USE_MGL
-    #include <OpenGL/gl3.h>
-    #include <OpenGL/gl.h>
-    extern "C" { #include "MGLContext.h" }
-    #include "MGLRenderer.h"
-#else
-    #include <GL/glew.h>
-#endif
-#else
-#include <GL/glew.h>
-    #include <GL/gl.h>
-#endif
+#include <cstdint>
 
 using Float2 = float[2];
 using Float3 = float[3];

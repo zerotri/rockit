@@ -2,23 +2,9 @@ project(doctest)
 include(FetchContent)
 find_package(Git REQUIRED)
 
-#ExternalProject_Add(
-#    ${PROJECT_NAME}
-#    PREFIX ${CMAKE_BINARY_DIR}/external/doctest
-#    GIT_REPOSITORY https://github.com/onqtam/doctest.git
-#    GIT_TAG 2.4.6
-#    TIMEOUT 10
-#    CONFIGURE_COMMAND ""
-#    BUILD_COMMAND ""
-#    INSTALL_COMMAND ""
-#    LOG_DOWNLOAD ON
-#)
-#
-#ExternalProject_Get_Property(doctest source_dir)
-
 FetchContent_Declare( ${PROJECT_NAME}
-        GIT_REPOSITORY https://github.com/onqtam/doctest
-        GIT_TAG 2.4.6
+        GIT_REPOSITORY https://github.com/doctest/doctest
+        GIT_TAG v2.4.12
         GIT_SHALLOW TRUE
         GIT_PROGRESS TRUE
 )
