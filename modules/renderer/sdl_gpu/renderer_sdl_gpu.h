@@ -21,6 +21,7 @@ namespace Rockit
         SharedPointer<SDL_GPUDevice> devicePtr;
         SDL_GPUTexture* swapchainTexture;
         SDL_GPUCommandBuffer* commandBuffer;
+        SDL_GPURenderPass* renderPass;
     public:
         SDLGPURenderer(SharedPointer<Window> window);
         ~SDLGPURenderer() override = default;

@@ -7,6 +7,7 @@
 
 #include <rockit/core/application.h>
 #include "rockit/core/coroutine.h"
+#include <rockit/graphics/resourcemanager.h>
 #include "rockit/platform/platform.h"
 
 using namespace Rockit;
@@ -94,22 +95,22 @@ void* hotload_reload_if_newer(plugin_api* plugin, const char* plugin_name) {
 //
 //}
 
-std::optional<std::vector<uint8_t>> tryLoadFile(std::string filename)
-{
-    std::ifstream file(filename, std::ios::binary);
-    if (file.fail()) {
-        throw std::runtime_error("Error reading 'shaders' table from game.toml");
-    }
-    file.seekg(0, std::ios::end);
-    int fileSize = file.tellg();
-    file.seekg(0, std::ios::beg);
-    fileSize -= file.tellg();
+// std::optional<std::vector<uint8_t>> tryLoadFile(std::string filename)
+// {
+//     std::ifstream file(filename, std::ios::binary);
+//     if (file.fail()) {
+//         throw std::runtime_error("Error reading 'shaders' table from game.toml");
+//     }
+//     file.seekg(0, std::ios::end);
+//     int fileSize = file.tellg();
+//     file.seekg(0, std::ios::beg);
+//     fileSize -= file.tellg();
 
-    std::vector<uint8_t> buffer(fileSize);
-    file.read((char *)&(buffer[0]), fileSize);
-    file.close();
-    return buffer;
-}
+//     std::vector<uint8_t> buffer(fileSize);
+//     file.read((char *)&(buffer[0]), fileSize);
+//     file.close();
+//     return buffer;
+// }
 
 int main(int argc, char** argv)
 {

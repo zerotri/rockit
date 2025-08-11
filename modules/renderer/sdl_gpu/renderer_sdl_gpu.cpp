@@ -17,6 +17,11 @@ namespace Rockit {
 
         SDL_ClaimWindowForGPUDevice(devicePtr.Get(), sdlWindowPtr->windowPtr);
 
+        // Initialize state
+        swapchainTexture = nullptr;
+        commandBuffer = nullptr;
+        renderPass = nullptr;
+
         gpuCommands = GPUCommands {
                 .BeginFrame = [this, sdlWindowPtr]() {
                     commandBuffer = SDL_AcquireGPUCommandBuffer(devicePtr.Get());
@@ -46,7 +51,7 @@ namespace Rockit {
                         colorTargetInfo.load_op = SDL_GPU_LOADOP_CLEAR;
                         colorTargetInfo.store_op = SDL_GPU_STOREOP_STORE;
 
-                        SDL_GPURenderPass* renderPass = SDL_BeginGPURenderPass(commandBuffer, &colorTargetInfo, 1, nullptr);
+                        renderPass = SDL_BeginGPURenderPass(commandBuffer, &colorTargetInfo, 1, nullptr);
                     }
                 },
 //                .SetPipeline = [](Pipeline pipeline) {
@@ -218,7 +223,21 @@ namespace Rockit {
 #endif
                 },
                 .Submit = []() {},
-                .EndFrame = [this]() { swapchainTexture = nullptr; }
+                .EndFrame = [this]() {
+                    if (renderPass != nullptr) {
+                        SDL_EndGPURenderPass(renderPass);
+                        renderPass = nullptr;
+                    }
+
+                    if (commandBuffer != nullptr) {
+                        if (!SDL_SubmitGPUCommandBuffer(commandBuffer)) {
+                            SDL_Log("SubmitGPUCommandBuffer failed: %s", SDL_GetError());
+                        }
+                        commandBuffer = nullptr;
+                    }
+
+                    swapchainTexture = nullptr;
+                }
         };
     }
 

@@ -14,7 +14,6 @@
 
 #include <zero/zero_jobs.h>
 
-#define CUTE_PNG_IMPLEMENTATION
 #include <cute_png.h>
 
 using namespace Rockit;

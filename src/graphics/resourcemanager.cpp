@@ -2,8 +2,11 @@
 
 #include <filesystem>
 #include <rockit/platform/platform.h>
+#define CUTE_PNG_IMPLEMENTATION
 #include <cute_png.h>
 #include <fstream>
+
+namespace Rockit {
 
 Optional<std::vector<uint8_t>> tryLoadFile(std::string filename)
 {
@@ -33,8 +36,6 @@ Optional<std::vector<uint8_t>> tryLoadFile(std::string filename)
     file.close();
     return buffer;
 }
-
-namespace Rockit {
 
 Optional<Renderer::TextureHandle> ResourceManager::loadTextureFromMemory(const std::string &name, int32_t width, int32_t height, Texture::Format format, uint8_t* pixels)
 {

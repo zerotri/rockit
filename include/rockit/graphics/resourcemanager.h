@@ -6,6 +6,8 @@
 #include <vector>
 
 namespace Rockit {
+    Optional<std::vector<uint8_t>> tryLoadFile(std::string filename);
+
     class ResourceManager {
     private:
         SharedPointer<Renderer> rendererPtr;
