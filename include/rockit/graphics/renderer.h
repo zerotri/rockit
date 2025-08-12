@@ -216,6 +216,7 @@ namespace Rockit
             } blend;
             CullType culling;
             Bindings bindings;
+            PrimitiveType primitiveType;
         };
 
 //        struct VertexAttributeType
@@ -238,8 +239,8 @@ namespace Rockit
             std::function<void()> ClearFrame;
 //            std::function<void(Pipeline pipeline)> SetPipeline;
             std::function<void(PipelineHandle pipeline)> Bind;
-            std::function<void(PrimitiveType primitiveType, int32_t start, int32_t vertices, int32_t instances)> Draw;
-            std::function<void(PrimitiveType primitiveType, BufferHandle indexBuffer, int32_t start, int32_t indices, int32_t instances)> DrawIndexed;
+            std::function<void(int32_t start, int32_t vertices, int32_t instances)> Draw;
+            std::function<void(BufferHandle indexBuffer, int32_t start, int32_t indices, int32_t instances)> DrawIndexed;
             std::function<void(BufferHandle buffer, uint32_t size, void* data)> UpdateBuffer;
             std::function<void()> Submit;
             std::function<void()> EndFrame;
@@ -288,8 +289,8 @@ namespace Rockit
         virtual void BeginFrame(CommandBuffer &buffer);
 //        virtual void SetPipeline(CommandBuffer &buffer, PipelineHandle pipeline, Bindings bindings);
         virtual void Bind(CommandBuffer &buffer, PipelineHandle pipeline);
-        virtual void Draw(PrimitiveType primitiveType, CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances);
-        virtual void DrawIndexed(PrimitiveType primitiveType, CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances);
+        virtual void Draw(CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances);
+        virtual void DrawIndexed(CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances);
         virtual void Submit(CommandBuffer &buffer);
         virtual void EndFrame(CommandBuffer &buffer);
         virtual void UpdateBuffer(CommandBuffer &commandBuffer, BufferHandle buffer, uint32_t size, void* data);

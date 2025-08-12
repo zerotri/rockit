@@ -123,104 +123,78 @@ namespace Rockit {
 ////                    }
 ////                    logGlErrors();
 //                },
-                .Bind = [](PipelineHandle pipelineHandle) {
-//                    auto texture = bindings.textures[0];
+                .Bind = [this](PipelineHandle pipelineHandle) {
+                    SDL_GPUGraphicsPipeline* pipeline = reinterpret_cast<SDL_GPUGraphicsPipeline*>(pipelineHandle.handle);
+                    if (pipeline == nullptr) {
+                        SDL_Log("SDLGPURenderer::Bind - invalid pipeline: %p", (void*)pipelineHandle.handle);
+                        return;
+                    }
+                    if (renderPass == nullptr && swapchainTexture != nullptr) {
+                        SDL_GPUColorTargetInfo colorTargetInfo = { 0 };
+                        colorTargetInfo.texture = swapchainTexture;
+                        colorTargetInfo.clear_color = (SDL_FColor){ 0.f, 0.f, 0.f, 0.f };
+                        colorTargetInfo.load_op = SDL_GPU_LOADOP_LOAD;
+                        colorTargetInfo.store_op = SDL_GPU_STOREOP_STORE;
+                        renderPass = SDL_BeginGPURenderPass(commandBuffer, &colorTargetInfo, 1, nullptr);
+                    }
+                    if (renderPass == nullptr) {
+                        SDL_Log("SDLGPURenderer::Bind - no render pass available: %p", (void*)pipelineHandle.handle);
+                        return;
+                    }
+                    SDL_BindGPUGraphicsPipeline(renderPass, pipeline);
 
-//            if(texture.handle != 0xffffffffffffffff) {
-//                glActiveTexture(GL_TEXTURE0);
-//                logGlErrors();
-//                glBindTexture(GL_TEXTURE_2D, texture.handle);
-//                logGlErrors();
-//            }
-//
-//            auto stride = calculate_stride(bindings.attributeCount, bindings.attributes);
-//            uintptr_t elementOffset = 0;
-//
-////            BindBuffer(vertexBuffer, 0, 3);
-//
-//
-//            for(int i = 0; i < 8; i++) {
-//                auto vertexBuffer = bindings.vertexBuffers[i];
-//                if(vertexBuffer.handle == 0) break;
-//
-//                auto size = static_cast<GLint>(vertexBuffer.size);
-//                glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer.handle);
-//                logGlErrors();
-//                glBindVertexArray(vertexBuffer.array_handle);
-//                logGlErrors();
-//                auto indexBuffer = bindings.indexBuffers[i];
-//                if(indexBuffer.handle != 0) {
-//                    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer.handle);
-//                }
-//            }
-//
-//            assert(bindings.attributeCount <= 8);
-//            for(int attrIndex = 0; attrIndex < bindings.attributeCount; attrIndex++)
-//            {
-//                auto attr = bindings.attributes[attrIndex];
-//                if(attr == AttributeType::None) break;
-//
-//                uintptr_t elementSize = get_attribute_size(attr);
-//
-//                glEnableVertexAttribArray(attrIndex);
-//                logGlErrors();
-//                glVertexAttribPointer(attrIndex, elementSize, GL_FLOAT, GL_FALSE, stride, (void*)elementOffset);
-//                logGlErrors();
-//
-//                elementOffset += elementSize * sizeof(float);
-//            }
+                    if (currentVertexBuffer != nullptr) {
+                        SDL_GPUBufferBinding vb = { currentVertexBuffer, 0 };
+                        SDL_BindGPUVertexBuffers(renderPass, 0, &vb, 1);
+                    }
                 },
-                .Draw = [](PrimitiveType primitiveType, int32_t start, int32_t vertices, int32_t instances) {
-//                    GLenum primitiveMode = GL_TRIANGLES;
-//                    switch(primitiveType) {
-//                        case PrimitiveType::LineList:
-//                            primitiveMode = GL_LINES;
-//                            break;
-//                        case PrimitiveType::LineStrip:
-//                            primitiveMode = GL_LINE_STRIP;
-//                            break;
-//                        case PrimitiveType::PointList:
-//                            primitiveMode = GL_POINTS;
-//                            break;
-//                        case PrimitiveType::TriangleList:
-//                            primitiveMode = GL_TRIANGLES;
-//                            break;
-//                        case PrimitiveType::TriangleStrip:
-//                            primitiveMode = GL_TRIANGLE_STRIP;
-//                            break;
-//                    }
-//                    glDrawArrays(primitiveMode, start, vertices);
-//                    logGlErrors();
-//                    glDisableVertexAttribArray(0);
-//                    logGlErrors();
+                .Draw = [this](int32_t start, int32_t vertices, int32_t instances) {
+                    if (renderPass == nullptr) {
+                        SDL_Log("SDLGPURenderer::Draw - no render pass begun");
+                        return;
+                    }
+                    SDL_DrawGPUPrimitives(renderPass, (Uint32)vertices, (Uint32)instances, (Uint32)start, 0);
                 },
-                .DrawIndexed = [](PrimitiveType primitiveType, BufferHandle indexBuffer, int32_t start, int32_t indices, int32_t instances) {
+                .DrawIndexed = [](BufferHandle indexBuffer, int32_t start, int32_t indices, int32_t instances) {
                 },
-                .UpdateBuffer = [](BufferHandle buffer, uint32_t size, void* data) {
-                    Platform::LogDebug("GLCommand::UpdateBuffer", "[%i, %i, %p]", buffer.handle, size, data);
-                    buffer.size = size;
-#ifndef ROCKIT_GL_USE_MAPPED_BUFFERS
-//            if(buffer.type == BufferType::Vertex) {
-//                glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(buffer.handle));
-//                logGlErrors();
-//                glBufferData(GL_ARRAY_BUFFER, size, data, GL_DYNAMIC_DRAW);
-//                logGlErrors();
-//                glBindBuffer(GL_ARRAY_BUFFER, 0);
-//                logGlErrors();
-//            } else if(buffer.type == BufferType::Index) {
-//                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLuint>(buffer.handle));
-//                logGlErrors();
-//                glBufferData(GL_ELEMENT_ARRAY_BUFFER, size, data, GL_DYNAMIC_DRAW);
-//                logGlErrors();
-//                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-//            }
-//            logGlErrors();
-#else
-                    void *mappedBufferPtr = glMapBuffer(GL_ARRAY_BUFFER, GL_WRITE_ONLY);
-            memcpy(mappedBufferPtr, data, size);
-            glUnmapBuffer(GL_ARRAY_BUFFER);
-            logGlErrors();
-#endif
+                .UpdateBuffer = [this](BufferHandle buffer, uint32_t size, void* data) {
+                    SDL_GPUBuffer* sdlBuffer = reinterpret_cast<SDL_GPUBuffer*>(buffer.handle);
+                    if (sdlBuffer == nullptr || commandBuffer == nullptr) {
+                        SDL_Log("SDLGPURenderer::UpdateBuffer - invalid buffer or command buffer");
+                        return;
+                    }
+                    // If a render pass is open on this command buffer, end it before starting a copy pass
+                    if (renderPass != nullptr) {
+                        SDL_EndGPURenderPass(renderPass);
+                        renderPass = nullptr;
+                    }
+                    SDL_GPUTransferBufferCreateInfo tbInfo{};
+                    tbInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+                    tbInfo.size = size;
+                    tbInfo.props = 0;
+                    SDL_GPUTransferBuffer* staging = SDL_CreateGPUTransferBuffer(devicePtr.Get(), &tbInfo);
+                    if (staging == nullptr) {
+                        SDL_Log("SDL_CreateGPUTransferBuffer failed: %s", SDL_GetError());
+                        return;
+                    }
+                    void* mapped = SDL_MapGPUTransferBuffer(devicePtr.Get(), staging, true);
+                    if (mapped == nullptr) {
+                        SDL_Log("MapGPUTransferBuffer failed: %s", SDL_GetError());
+                        SDL_ReleaseGPUTransferBuffer(devicePtr.Get(), staging);
+                        return;
+                    }
+                    memcpy(mapped, data, size);
+                    SDL_UnmapGPUTransferBuffer(devicePtr.Get(), staging);
+
+                    // Copy pass must not overlap with a render pass; begin a fresh copy pass on the same command buffer
+                    SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(commandBuffer);
+                    SDL_GPUTransferBufferLocation src = { staging, 0 };
+                    SDL_GPUBufferRegion dst = { sdlBuffer, 0, size };
+                    SDL_UploadToGPUBuffer(copyPass, &src, &dst, true);
+                    SDL_EndGPUCopyPass(copyPass);
+                    SDL_ReleaseGPUTransferBuffer(devicePtr.Get(), staging);
+
+                    currentVertexBuffer = sdlBuffer;
                 },
                 .Submit = []() {},
                 .EndFrame = [this]() {
@@ -323,7 +297,7 @@ namespace Rockit {
 
         SDL_ShaderCross_HLSL_Info vertexInfo = {
                 .source = description.vertexShader.source,
-                .entrypoint = "main",
+                .entrypoint = "vs_main",
                 .include_dir = nullptr,
                 .defines = nullptr,
                 .shader_stage = SDL_SHADERCROSS_SHADERSTAGE_VERTEX,
@@ -333,7 +307,7 @@ namespace Rockit {
         };
         SDL_ShaderCross_HLSL_Info fragmentInfo = {
                 .source = description.fragmentShader.source,
-                .entrypoint = "main",
+                .entrypoint = "fs_main",
                 .include_dir = nullptr,
                 .defines = nullptr,
                 .shader_stage = SDL_SHADERCROSS_SHADERSTAGE_FRAGMENT,
@@ -381,7 +355,7 @@ namespace Rockit {
         SDL_ShaderCross_SPIRV_Info fragment_spirv_info = {
             .bytecode = static_cast<uint8_t *>(fragment_spirv_bytecode),
             .bytecode_size = fragment_spirv_size,
-            .entrypoint = "ps_main",
+            .entrypoint = "fs_main",
             .shader_stage = SDL_SHADERCROSS_SHADERSTAGE_FRAGMENT,
             .enable_debug = true,
             .name = description.name,
@@ -391,13 +365,13 @@ namespace Rockit {
         SDL_GPUShader *vertexShader = SDL_ShaderCross_CompileGraphicsShaderFromSPIRV(gpuDevice, &vertex_spirv_info, vertex_metadata, 0);
         if (vertexShader == nullptr)
         {
-            SDL_Log("Failed to create vertex shader!\n%s", SDL_GetError());
+            SDL_Log("Failed to create vertex shader! %s", SDL_GetError());
         }
 
         SDL_GPUShader* fragmentShader = SDL_ShaderCross_CompileGraphicsShaderFromSPIRV(gpuDevice, &fragment_spirv_info, fragment_metadata, 0);
         if (fragmentShader == nullptr)
         {
-            SDL_Log("Failed to create fragment shader!\n%s", SDL_GetError());
+            SDL_Log("Failed to create fragment shader! %s", SDL_GetError());
         }
 
         auto shader = ShaderHandle{
@@ -409,6 +383,16 @@ namespace Rockit {
         shaderDescriptions[shader.programHandle] = description;
 
         return shader;
+    }
+
+    void SDLGPURenderer::DestroyShader(ShaderHandle shader) {
+        if (shader.vertexStage) {
+            SDL_ReleaseGPUShader(devicePtr.Get(), reinterpret_cast<SDL_GPUShader*>(shader.vertexStage));
+        }
+        if (shader.fragmentStage) {
+            SDL_ReleaseGPUShader(devicePtr.Get(), reinterpret_cast<SDL_GPUShader*>(shader.fragmentStage));
+        }
+        shaderDescriptions.erase(shader.programHandle);
     }
 
     uint32_t get_attribute_size(Renderer::AttributeFormat attribute)
@@ -475,8 +459,33 @@ namespace Rockit {
             vertexAttributes[attrIndex].location = attrIndex;
             vertexAttributes[attrIndex].format = get_attribute_format(attributeDescription.format);
             vertexAttributes[attrIndex].offset = offset;
-            vertexAttributes[attrIndex].buffer_slot = attributeDescription.slot;
-            offset += get_attribute_size(attributeDescription.format);
+            vertexAttributes[attrIndex].buffer_slot = 0;
+            offset += get_attribute_size(attributeDescription.format) * sizeof(float);
+        }
+
+        // PointList,
+        // LineList,
+        // LineStrip,
+        // TriangleList,
+        // TriangleStrip
+
+        SDL_GPUPrimitiveType primitiveType = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+        switch (pipeline.primitiveType) {
+            case PrimitiveType::PointList:
+                primitiveType = SDL_GPU_PRIMITIVETYPE_POINTLIST;
+                break;
+            case PrimitiveType::LineList:
+                primitiveType = SDL_GPU_PRIMITIVETYPE_LINELIST;
+                break;
+            case PrimitiveType::LineStrip:
+                primitiveType = SDL_GPU_PRIMITIVETYPE_LINESTRIP;
+                break;
+            case PrimitiveType::TriangleList:
+                primitiveType = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+                break;
+            case PrimitiveType::TriangleStrip:
+                primitiveType = SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP;
+                break;
         }
 
         SDL_GPUGraphicsPipelineCreateInfo pipelineCreateInfo = {
@@ -487,20 +496,78 @@ namespace Rockit {
                     .vertex_buffer_descriptions = vertexBufferDescriptions,
                     .num_vertex_buffers = 1,
                     .vertex_attributes = vertexAttributes,
-                    .num_vertex_attributes = 2,
+                    .num_vertex_attributes = (uint32_t)pipeline.bindings.attributeCount,
             },
-            .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+            .primitive_type = primitiveType,
+            .rasterizer_state = (SDL_GPURasterizerState){
+                    .fill_mode = SDL_GPU_FILLMODE_FILL,
+                    .cull_mode = SDL_GPU_CULLMODE_NONE,
+                    .front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE,
+                    .depth_bias_constant_factor = 0,
+                    .depth_bias_clamp = 0,
+                    .depth_bias_slope_factor = 0,
+                    .enable_depth_bias = false,
+                    .enable_depth_clip = false,
+            },
+            .multisample_state = (SDL_GPUMultisampleState){
+                    .sample_count = SDL_GPU_SAMPLECOUNT_1,
+                    .sample_mask = 0,
+                    .enable_mask = false,
+                    .enable_alpha_to_coverage = false,
+            },
+            .depth_stencil_state = (SDL_GPUDepthStencilState){
+                    .compare_op = SDL_GPU_COMPAREOP_ALWAYS,
+                    .back_stencil_state = {},
+                    .front_stencil_state = {},
+                    .compare_mask = 0,
+                    .write_mask = 0,
+                    .enable_depth_test = false,
+                    .enable_depth_write = false,
+                    .enable_stencil_test = false,
+            },
             .target_info = {
                     .color_target_descriptions = colorTargetDescriptions,
                     .num_color_targets = 1,
+                    .depth_stencil_format = SDL_GPU_TEXTUREFORMAT_INVALID,
+                    .has_depth_stencil_target = false,
             }
         };
+
+        // Validate shaders
+        if (pipeline.shader.vertexStage == 0 || pipeline.shader.fragmentStage == 0) {
+            SDL_Log("Failed to create pipeline: invalid shader stages");
+            return { .handle = 0 };
+        }
 
         SDL_GPUGraphicsPipeline *sdlPipeline = SDL_CreateGPUGraphicsPipeline(devicePtr.Get(), &pipelineCreateInfo);
         if (sdlPipeline == nullptr)
         {
-            SDL_Log("Failed to create pipeline!");
+            SDL_Log("Failed to create pipeline! %s", SDL_GetError());
         }
         return {.handle = (uintptr_t) sdlPipeline};
     }
+
+    // SDL GPU buffer management
+    Rockit::Renderer::BufferHandle SDLGPURenderer::CreateBuffer(BufferDescription description) {
+        SDL_GPUBufferCreateInfo info = { 0 };
+        info.usage = (description.type == BufferType::Vertex) ? SDL_GPU_BUFFERUSAGE_VERTEX : SDL_GPU_BUFFERUSAGE_INDEX;
+        Uint32 requested = description.size;
+        // Avoid zero-sized buffers; pick a reasonable default capacity
+        info.size = requested > 0 ? requested : (1u << 20); // 1 MB
+        SDL_GPUBuffer* buffer = SDL_CreateGPUBuffer(devicePtr.Get(), &info);
+        if (buffer == nullptr) {
+            SDL_Log("SDL_CreateGPUBuffer failed: %s", SDL_GetError());
+            return { .handle = 0 };
+        }
+        return { .handle = (uintptr_t) buffer, .array_handle = 0, .size = info.size, .type = description.type };
+    }
+    void SDLGPURenderer::DestroyBuffer(BufferHandle buffer) {
+        if (buffer.handle) {
+            SDL_ReleaseGPUBuffer(devicePtr.Get(), reinterpret_cast<SDL_GPUBuffer*>(buffer.handle));
+        }
+    }
+
+    // Not implemented yet, rely on pipeline reflection later
+    Rockit::Renderer::ShaderUniformHandle SDLGPURenderer::FindShaderUniform(ShaderHandle shader, std::string uniformName) { return {0}; }
+    Rockit::Renderer::ShaderAttributeHandle SDLGPURenderer::FindShaderAttribute(ShaderHandle shader, std::string attributeName) { return {0}; }
 }

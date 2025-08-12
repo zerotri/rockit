@@ -90,7 +90,8 @@ bool ImGui_ImplRockit_Init(Rockit::SharedPointer<Rockit::Renderer> renderer)
                             {.format = Rockit::Renderer::AttributeFormat::Uv2},
                     },
                     .attributeCount = 3,
-            }
+            },
+            .primitiveType = Rockit::PrimitiveType::TriangleList
     });
 
     return true;
@@ -241,7 +242,7 @@ void ImGui_ImplRockit_RenderDrawData(ImDrawData* draw_data, Rockit::SharedPointe
                 auto num_indices = draw_list->IdxBuffer.Size;
                 renderer->UpdateBuffer(bd->commandBuffer, bd->dataBuffer, num_verts * (int)sizeof(ImDrawVert), (void*)vtx_buffer);
                 renderer->UpdateBuffer(bd->commandBuffer, bd->indexBuffer, num_indices * (int)sizeof(ImDrawIdx), (void*)idx_buffer);
-                renderer->DrawIndexed(Rockit::PrimitiveType::TriangleList, bd->commandBuffer, bd->indexBuffer, 0, num_indices, 1);
+                renderer->DrawIndexed(bd->commandBuffer, bd->indexBuffer, 0, num_indices, 1);
                 renderer->EndFrame(bd->commandBuffer);
                 renderer->Submit(bd->commandBuffer);
                 renderer->ExecuteCommandBuffer(bd->commandBuffer);

@@ -45,15 +45,13 @@ namespace Rockit
         Renderer::PipelineHandle pipeline;
     };
     struct RendererCommand_Draw {
-        RendererCommands command;
-        PrimitiveType primitive;
+        RendererCommands command;;
         uint32_t start;
         uint32_t vertices;
         uint32_t instances;
     };
     struct RendererCommand_DrawIndexed {
         RendererCommands command;
-        PrimitiveType primitive;
         Renderer::BufferHandle indexBuffer;
         uint32_t start;
         uint32_t indices;

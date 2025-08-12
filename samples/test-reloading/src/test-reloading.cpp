@@ -2,7 +2,6 @@
 #include <filesystem>
 #include <rockit/core/application.h>
 
-#define CUTE_PNG_IMPLEMENTATION
 #include <cute_png.h>
 #include "rockit/platform/platform.h"
 #include <rockit/graphics/renderer_cmds.h>

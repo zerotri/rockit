@@ -104,10 +104,15 @@ Optional<Renderer::ShaderHandle> ResourceManager::loadShaderByName(
         std::vector<Renderer::ShaderUniformDescription> uniforms)
 {
     auto assetPath = "assets/shaders/";
+#if USE_SEPARATE_VERTEX_AND_FRAGMENT_SHADERS == 1
     auto fragmentShaderName = shaderName + ".fsh.hlsl";
     auto vertexShaderName = shaderName + ".vsh.hlsl";
     auto fragmentShaderPath = assetPath + fragmentShaderName;
     auto vertexShaderPath = assetPath + vertexShaderName;
+#else
+    auto fragmentShaderPath = assetPath + shaderName + ".hlsl";
+    auto vertexShaderPath = assetPath + shaderName + ".hlsl";
+#endif
 
     return loadShaderFromFile(vertexShaderPath, fragmentShaderPath, uniforms);
 }

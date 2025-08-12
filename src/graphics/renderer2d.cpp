@@ -284,7 +284,7 @@ namespace Rockit {
          });
         renderer->Bind(mainCommandBuffer, pipeline);
 
-        renderer->Draw(Rockit::PrimitiveType::TriangleList, mainCommandBuffer, currentBufferHead, currentVertices, 1);
+        renderer->Draw(mainCommandBuffer, currentBufferHead, currentVertices, 1);
         renderer->Submit(mainCommandBuffer);
 
 //        Platform::LogInfo("R2D", "Drawing Array of size %i", drawArray.size());

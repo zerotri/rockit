@@ -65,7 +65,7 @@ void Rockit::Renderer::Bind(CommandBuffer &commandBuffer, PipelineHandle pipelin
     gpuCommands.Bind(pipelineHandle);
 #endif
 };
-void Rockit::Renderer::Draw(PrimitiveType primitiveType, CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances) {
+void Rockit::Renderer::Draw(CommandBuffer &buffer, uint32_t start, uint32_t vertices, uint32_t instances) {
     Platform::LogDebug("Renderer", "Draw %d: [%i, %i, %i]", sizeof(RendererCommand_Draw),
                        start, vertices, instances);
     if(vertices == 0) return;
@@ -73,29 +73,29 @@ void Rockit::Renderer::Draw(PrimitiveType primitiveType, CommandBuffer &buffer, 
 #if ROCKIT_DISABLE_CMDBUF == 0
     RendererCommand_Draw *dataPointer = (RendererCommand_Draw*) (buffer.bufferStart + buffer.offset);
     dataPointer->command = RendererCommands::Draw;
-    dataPointer->primitive = primitiveType;
+    // dataPointer->primitive = primitiveType;
     dataPointer->start = start;
     dataPointer->vertices = vertices;
     dataPointer->instances = instances;
     buffer.offset += sizeof(RendererCommand_Draw);
 #else
-    gpuCommands.Draw(primitiveType, start, vertices, instances);
+    gpuCommands.Draw(start, vertices, instances);
 #endif
 };
-void Rockit::Renderer::DrawIndexed(PrimitiveType primitiveType, CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances) {
+void Rockit::Renderer::DrawIndexed(CommandBuffer &buffer, BufferHandle indexBuffer, uint32_t start, uint32_t indices, uint32_t instances) {
     Platform::LogDebug("Renderer", "DrawIndexed %d: [%i, %i, %i]", sizeof(RendererCommand_DrawIndexed),
                        start, indices, instances);
 #if ROCKIT_DISABLE_CMDBUF == 0
     RendererCommand_DrawIndexed *dataPointer = (RendererCommand_DrawIndexed*) (buffer.bufferStart + buffer.offset);
     dataPointer->command = RendererCommands::DrawIndexed;
-    dataPointer->primitive = primitiveType;
+    // dataPointer->primitive = primitiveType;
     dataPointer->start = start;
     dataPointer->indices = indices;
     dataPointer->instances = instances;
     dataPointer->indexBuffer = indexBuffer;
     buffer.offset += sizeof(RendererCommand_DrawIndexed);
 #else
-    gpuCommands.DrawIndexed(primitiveType, indexBuffer, start, indices, instances);
+    gpuCommands.DrawIndexed(indexBuffer, start, indices, instances);
 #endif
 };
 void Rockit::Renderer::Submit(CommandBuffer &buffer) {
@@ -176,13 +176,13 @@ void Rockit::Renderer::ExecuteCommandBuffer(CommandBuffer commandBuffer) {
             case RendererCommands::Draw: {
                 Platform::LogDebug("CommandBuffer", "Draw");
                 RendererCommand_Draw* drawCommand = (RendererCommand_Draw*) cmdAddress;
-                gpuCommands.Draw(drawCommand->primitive, drawCommand->start, drawCommand->vertices, drawCommand->instances);
+                gpuCommands.Draw(drawCommand->start, drawCommand->vertices, drawCommand->instances);
                 cmdAddress += sizeof(RendererCommand_Draw);
             } break;
             case RendererCommands::DrawIndexed: {
                 Platform::LogDebug("CommandBuffer", "DrawIndexed");
                 RendererCommand_DrawIndexed* command = (RendererCommand_DrawIndexed*) cmdAddress;
-                gpuCommands.DrawIndexed(command->primitive, command->indexBuffer, command->start, command->indices, command->instances);
+                gpuCommands.DrawIndexed(command->indexBuffer, command->start, command->indices, command->instances);
                 cmdAddress += sizeof(RendererCommand_DrawIndexed);
             } break;
             case RendererCommands::Submit: {

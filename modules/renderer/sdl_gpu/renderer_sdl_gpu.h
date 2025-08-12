@@ -22,6 +22,12 @@ namespace Rockit
         SDL_GPUTexture* swapchainTexture;
         SDL_GPUCommandBuffer* commandBuffer;
         SDL_GPURenderPass* renderPass;
+        struct PipelineCacheEntry {
+            Renderer::Bindings bindings; // original bindings used to create pipeline (textures, attributes)
+            uint32_t strideBytes = 0;    // computed from attributes
+        };
+        std::map<uintptr_t, PipelineCacheEntry> pipelineCache; // keyed by PipelineHandle.handle
+        SDL_GPUBuffer* currentVertexBuffer = nullptr; // last updated vertex buffer
     public:
         SDLGPURenderer(SharedPointer<Window> window);
         ~SDLGPURenderer() override = default;
@@ -29,54 +35,19 @@ namespace Rockit
         TextureHandle CreateTexture(TextureDescription description) override;
 
         ShaderHandle CreateShader(ShaderDescription description) override;
-        void DestroyShader(ShaderHandle shader) override
-        {
-//            auto element = shaderDescriptions.find(shader.handle);
-//            shaderDescriptions.erase(element);
-//            glDeleteProgram(static_cast<GLuint>(shader.handle));
-//            logGlErrors();
-        };
+        void DestroyShader(ShaderHandle shader) override;
 
         PipelineHandle CreatePipeline(PipelineDescription pipeline) override;
 
-        ShaderUniformHandle FindShaderUniform(ShaderHandle shader, std::string uniformName) override
-        {
-            return {0};
-        }
+        ShaderUniformHandle FindShaderUniform(ShaderHandle shader, std::string uniformName) override;
 
-        ShaderAttributeHandle FindShaderAttribute(ShaderHandle shader, std::string attributeName) override
-        {
-            return {0};
-        }
+        ShaderAttributeHandle FindShaderAttribute(ShaderHandle shader, std::string attributeName) override;
 
-        BufferHandle CreateBuffer(BufferDescription description) override
-        {
-            uint32_t bufferId = 0;
-            uint32_t arrayId = 0;
-            return { .handle = bufferId, .array_handle = arrayId };
-        };
+        BufferHandle CreateBuffer(BufferDescription description) override;
 
-        void BindBuffer(BufferHandle buffer, uint32_t index, size_t elementSize)
-        {
-//            auto bufferId = static_cast<GLint>(buffer.handle);
-//            auto arrayId = static_cast<GLint>(buffer.array_handle);
-//            auto size = static_cast<GLint>(buffer.size);
-//            glBindBuffer(GL_ARRAY_BUFFER, bufferId);
-//            logGlErrors();
-//            glBindVertexArray(arrayId);
-//            logGlErrors();
-        };
+        void BindBuffer(BufferHandle buffer, uint32_t index, size_t elementSize) {};
 
-        void DestroyBuffer(BufferHandle buffer) override
-        {
-//            const GLuint handle = static_cast<GLuint>(buffer.handle);
-//            if(glIsBuffer(handle) != GL_TRUE) {
-//                // error here
-//                return;
-//            }
-//            glDeleteBuffers(1, &handle);
-//            logGlErrors();
-        };
+        void DestroyBuffer(BufferHandle buffer) override;
 
         uint32_t get_attribute_size(AttributeFormat attribute)
         {

@@ -174,17 +174,17 @@ int main(int argc, char **argv)
             auto nullHandle = Renderer::ShaderHandle{0};
 
             state.defaultShader = resources->loadShaderByName("default", uniforms).value_or(nullHandle);
-//            auto defaultShaderNoTex = resources->loadShaderByName("defaultNoTexture", uniformsNoTex).value_or(nullHandle);
+        //    auto defaultShaderNoTex = resources->loadShaderByName("defaultNoTexture", uniformsNoTex).value_or(nullHandle);
 
-//            state.defaultShader = renderer->CreateShader({
-//                .name = "default shader",
-//                .vertexShader = { .source = vertShaderSource },
-//                .fragmentShader = { .source = fragShaderSource },
-//                .uniforms = {
-//                        {.name = "aPos", .size = sizeof(Vec3), .type = Rockit::Renderer::Format::Float3},
-//                },
-//                .uniformCount = 1
-//            });
+        //    state.defaultShader = renderer->CreateShader({
+        //        .name = "default shader",
+        //        .vertexShader = { .source = vertShaderSource },
+        //        .fragmentShader = { .source = fragShaderSource },
+        //        .uniforms = {
+        //                {.name = "aPos", .size = sizeof(Vec3), .type = Rockit::Renderer::Format::Float3},
+        //        },
+        //        .uniformCount = 1
+        //    });
 
             state.vertexBuffer = renderer->CreateBuffer({
                 .format = Renderer::VertexType::Float32,
@@ -222,11 +222,11 @@ int main(int argc, char **argv)
 
             debugDraw.begin();
 
-            debugDraw.drawLine(32, 32, 64, 96, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
-            debugDraw.drawLine(32, 64, 32, 96, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
-            debugDraw.drawLine(32, 64, 32, 96, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
-            debugDraw.drawLine(32, 64, 96, 32, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
-            debugDraw.drawLine(32, 64, 96, 32, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
+            debugDraw.drawLine(32, 32, 64, 96, DebugDraw::FColor{1.0f, 0.0f, 1.0f, 1.0f});
+            // debugDraw.drawLine(32, 64, 32, 96, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
+            // debugDraw.drawLine(32, 64, 32, 96, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
+            // debugDraw.drawLine(32, 64, 96, 32, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
+            // debugDraw.drawLine(32, 64, 96, 32, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
 
             debugDraw.end();
 //

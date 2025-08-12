@@ -12,6 +12,7 @@ public:
 //        Rockit::Float2 uv; //Vec2
         Rockit::Float4 color;
     };
+    static_assert(sizeof(DrawingElement) == sizeof(float)*7, "DrawingElement must be tightly packed (7 floats)");
     using DrawArray = std::vector<DrawingElement>;
     using RendererPtr = Rockit::SharedPointer<Rockit::Renderer>;
     using ResourceManagerPtr = Rockit::SharedPointer<Rockit::ResourceManager>;
@@ -50,7 +51,28 @@ public:
               .size = static_cast<uint32_t>(sizeof(DrawingElement) * drawArray.size()),
               .data = static_cast<void *>(&drawArray[0])
                                               });
-//        pipeline = renderer->CreatePipeline()
+        pipeline = renderer->CreatePipeline({
+                 .shader = debugShader,
+                 .blend = {
+                         .enabled = true,
+                         .operationRgb = Rockit::Renderer::BlendOperationType::Add,
+                         .sourceRgb = Rockit::Renderer::BlendFactorType::SourceAlpha,
+                         .destinationRgb = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha,
+                         .operationAlpha = Rockit::Renderer::BlendOperationType::Add,
+                         .sourceAlpha = Rockit::Renderer::BlendFactorType::One,
+                         .destinationAlpha = Rockit::Renderer::BlendFactorType::OneMinusSourceAlpha
+                 },
+                 .bindings = {
+                         .vertexBuffers = { vertexBuffer },
+                         .textures = { {0} },
+                         .attributes = {
+                                 {.format = Rockit::Renderer::AttributeFormat::Vec3},
+                                 {.format = Rockit::Renderer::AttributeFormat::Color}
+                         },
+                         .attributeCount = 2,
+                 },
+                 .primitiveType = Rockit::PrimitiveType::TriangleList,
+         });
 //        inputCommands = renderer->CreateCommandBuffer();
         mainCommandBuffer = renderer->CreateCommandBuffer();
     }
@@ -62,11 +84,12 @@ public:
         currentVertices = 0;
 
         drawArray.clear();
-        renderer->BeginFrame(mainCommandBuffer);
         renderer->ResetCommandBuffer(mainCommandBuffer);
+        renderer->BeginFrame(mainCommandBuffer);
 
-        //        //        0.843696 [                Renderer|Info    ]: Bind 280
-        renderer->Bind(mainCommandBuffer, pipeline);
+        // Lines will add vertices; keep existing draw list behavior
+
+        // Defer binding until after vertex upload in end()
 //        renderer->Bind(mainCommandBuffer, {
 //                .vertexBuffers = { vertexBuffer },
 //                .textures = { 0 },
@@ -85,8 +108,11 @@ public:
                 vertexBuffer,
                 static_cast<uint32_t>(sizeof(DrawingElement) * drawArray.size()),
                 static_cast<void *>(&drawArray[0]));
-//        renderer->BeginFrame(mainCommandBuffer);
-
+        // Using default viewport in shader; no uniforms pushed here
+        // Bind pipeline and draw the triangles we pushed
+        Rockit::Platform::LogDebug("DebugDraw", "currentVertices=%u", currentVertices);
+        renderer->Bind(mainCommandBuffer, pipeline);
+        renderer->Draw(mainCommandBuffer, 0, currentVertices, 1);
         renderer->EndFrame(mainCommandBuffer);
         renderer->ExecuteCommandBuffer(mainCommandBuffer);
 //        //        0.842192 [                Renderer|Info    ]: UpdateBuffer 48
@@ -124,13 +150,33 @@ public:
     }
     void drawLine(int x1, int y1, int x2, int y2, FColor color)
     {
+        // Draw a 2px thick quad between (x1,y1) and (x2,y2)
+        float fx1 = (float)x1, fy1 = (float)y1;
+        float fx2 = (float)x2, fy2 = (float)y2;
+        float dx = fx2 - fx1;
+        float dy = fy2 - fy1;
+        float len = std::sqrt(dx*dx + dy*dy);
+        if (len < 0.0001f) return;
+        float nx = -dy / len; // perpendicular normal
+        float ny =  dx / len;
+        float halfThickness = 1.0f; // pixels
+        float ox = nx * halfThickness;
+        float oy = ny * halfThickness;
 
-        // LINE
+        // Quad corners
+        float z = 0.5f;
+        auto c = color;
+        // Two triangles (p1+ , p1- , p2+), (p1- , p2- , p2+)
         drawArray.insert(drawArray.end(), {
-                {(float)x1, (float)y1, -0.5f,   1.0f, 1.0f, 1.0f, 1.0f},     //  0.0f, 0.0f,
-                {(float)x2, (float)y2, -0.5f,   1.0f, 1.0f, 1.0f, 1.0f},     //  0.0f, 0.0f,
-                {(float)x1, (float)y2, -0.5f,   1.0f, 1.0f, 1.0f, 1.0f}});   //  0.0f, 0.0f,
+            {{fx1 + ox, fy1 + oy, z},  {c[0], c[1], c[2], c[3]}},
+            {{fx1 - ox, fy1 - oy, z},  {c[0], c[1], c[2], c[3]}},
+            {{fx2 + ox, fy2 + oy, z},  {c[0], c[1], c[2], c[3]}},
 
-        currentVertices += 3;
+            {{fx1 - ox, fy1 - oy, z},  {c[0], c[1], c[2], c[3]}},
+            {{fx2 - ox, fy2 - oy, z},  {c[0], c[1], c[2], c[3]}},
+            {{fx2 + ox, fy2 + oy, z},  {c[0], c[1], c[2], c[3]}},
+        });
+
+        currentVertices += 6;
     }
 };
