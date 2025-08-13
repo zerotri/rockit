@@ -4,6 +4,45 @@
 #include <SDL3_shadercross/SDL_shadercross.h>
 
 namespace Rockit {
+
+    uint32_t get_attribute_size_in_bytes(Renderer::AttributeFormat attribute)
+    {
+        switch (attribute) {
+            case Renderer::AttributeFormat::Vec2: return sizeof(Rockit::Vec2);
+            case Renderer::AttributeFormat::Vec3: return sizeof(Rockit::Vec3);
+            case Renderer::AttributeFormat::Uv2: return sizeof(Rockit::Vec2);
+            case Renderer::AttributeFormat::Color: return sizeof(Rockit::UByte4);
+            case Renderer::AttributeFormat::None:
+            default: return 0; break;
+        }
+    }
+
+    uint32_t calculate_stride(int32_t attributeCount, Renderer::AttributeDescription *attributes)
+    {
+        uint32_t stride = 0;
+        assert(attributeCount <= 8);
+        for(int attrIndex = 0; attrIndex < attributeCount; attrIndex++) {
+            auto attrSize = get_attribute_size_in_bytes(attributes[attrIndex].format);
+
+            stride += attrSize;
+
+            if(attrSize == 0) break;
+        }
+        return stride;
+    }
+
+    SDL_GPUVertexElementFormat get_attribute_format(Renderer::AttributeFormat attribute)
+    {
+        switch (attribute) {
+            case Renderer::AttributeFormat::Vec2: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
+            case Renderer::AttributeFormat::Vec3: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
+            case Renderer::AttributeFormat::Uv2: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
+            case Renderer::AttributeFormat::Color: return SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM;
+            case Renderer::AttributeFormat::None:
+            default: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2; break;
+        }
+    }
+
     SDLGPURenderer::SDLGPURenderer(SharedPointer<Window> window) {
         auto sdlWindowPtr = dynamic_cast<SDL2Window*>(window.Get());
         backendApi = Renderer::Backend::SDL_GPU;
@@ -133,7 +172,7 @@ namespace Rockit {
                         SDL_GPUColorTargetInfo colorTargetInfo = { 0 };
                         colorTargetInfo.texture = swapchainTexture;
                         colorTargetInfo.clear_color = (SDL_FColor){ 0.f, 0.f, 0.f, 0.f };
-                        colorTargetInfo.load_op = SDL_GPU_LOADOP_LOAD;
+                        colorTargetInfo.load_op = SDL_GPU_LOADOP_CLEAR; // SDL_GPU_LOADOP_LOAD | 
                         colorTargetInfo.store_op = SDL_GPU_STOREOP_STORE;
                         renderPass = SDL_BeginGPURenderPass(commandBuffer, &colorTargetInfo, 1, nullptr);
                     }
@@ -395,43 +434,28 @@ namespace Rockit {
         shaderDescriptions.erase(shader.programHandle);
     }
 
-    uint32_t get_attribute_size(Renderer::AttributeFormat attribute)
-    {
-        switch (attribute) {
-            case Renderer::AttributeFormat::Vec2: return 2;
-            case Renderer::AttributeFormat::Vec3: return 3;
-            case Renderer::AttributeFormat::Uv2: return 2;
-            case Renderer::AttributeFormat::Color: return 4;
-            case Renderer::AttributeFormat::None:
-            default: return 0; break;
-        }
-    }
-
-    SDL_GPUVertexElementFormat get_attribute_format(Renderer::AttributeFormat attribute)
-    {
-        switch (attribute) {
-            case Renderer::AttributeFormat::Vec2: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
-            case Renderer::AttributeFormat::Vec3: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
-            case Renderer::AttributeFormat::Uv2: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
-            case Renderer::AttributeFormat::Color: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4;
-            case Renderer::AttributeFormat::None:
-            default: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2; break;
-        }
-    }
-
-    uint32_t calculate_stride(int32_t attributeCount, Renderer::AttributeFormat *attributes)
-    {
-        uint32_t stride = 0;
-        assert(attributeCount <= 8);
-        for(int attrIndex = 0; attrIndex < attributeCount; attrIndex++) {
-            auto attrSize = get_attribute_size(attributes[attrIndex]);
-
-            stride += attrSize;
-
-            if(attrSize == 0) break;
-        }
-        return stride * sizeof(float);
-    }
+    // uint32_t get_attribute_size(Renderer::AttributeFormat attribute)
+    // {
+    //     switch (attribute) {
+    //         case Renderer::AttributeFormat::Vec2: return 2;
+    //         case Renderer::AttributeFormat::Vec3: return 3;
+    //         case Renderer::AttributeFormat::Uv2: return 2;
+    //         case Renderer::AttributeFormat::Color: return 4;
+    //         case Renderer::AttributeFormat::None:
+    //         default: return 0; break;
+    //     }
+    // }
+    // uint32_t get_attribute_size(AttributeFormat attribute)
+    //     {
+    //         switch (attribute) {
+    //             case AttributeFormat::Vec2: return sizeof(Float2);
+    //             case AttributeFormat::Vec3: return sizeof(Float3);
+    //             case AttributeFormat::Uv2: return sizeof(Float2);
+    //             case AttributeFormat::Color: return sizeof(UByte4);
+    //             case AttributeFormat::None:
+    //             default: return 0; break;
+    //         }
+    //     }
 
     Rockit::Renderer::PipelineHandle SDLGPURenderer::CreatePipeline(PipelineDescription pipeline) {
         auto platformWindow = dynamic_cast<SDL2Window*>(windowPtr.Get());
@@ -439,16 +463,14 @@ namespace Rockit {
         // Create the pipelines
         SDL_GPUTextureFormat windowFormat = SDL_GetGPUSwapchainTextureFormat(devicePtr.Get(), platformWindow->windowPtr);
         SDL_GPUColorTargetDescription colorTargetDescriptions[] = {
-                {.format = windowFormat}
-        };
-
-        auto stride = calculate_stride(pipeline.bindings.attributeCount, pipeline.bindings.attributes);
-        SDL_GPUVertexBufferDescription vertexBufferDescriptions[] = {
                 {
-                        .slot = 0,
-                        .pitch = stride,
-                        .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX,
-                        .instance_step_rate = 0
+                    .format = windowFormat,
+                    .blend_state = {
+                        .enable_blend = true,
+                        .src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA,
+                        .dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+                        .src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA,
+                    }
                 }
         };
 
@@ -456,18 +478,28 @@ namespace Rockit {
         uint32_t offset = 0;
         for(int attrIndex = 0; attrIndex < pipeline.bindings.attributeCount; attrIndex++) {
             auto &attributeDescription = pipeline.bindings.attributes[attrIndex];
+
+            auto attributeSize = get_attribute_size_in_bytes(attributeDescription.format);
+            Platform::LogInfo("SDL Renderer", "Attribute %d: %d bytes offset, size %d", attrIndex, offset, attributeSize);
+
             vertexAttributes[attrIndex].location = attrIndex;
             vertexAttributes[attrIndex].format = get_attribute_format(attributeDescription.format);
             vertexAttributes[attrIndex].offset = offset;
             vertexAttributes[attrIndex].buffer_slot = 0;
-            offset += get_attribute_size(attributeDescription.format) * sizeof(float);
+
+            offset += attributeSize;
         }
 
-        // PointList,
-        // LineList,
-        // LineStrip,
-        // TriangleList,
-        // TriangleStrip
+        // auto stride = calculate_stride(pipeline.bindings.attributeCount, pipeline.bindings.attributes);
+        SDL_GPUVertexBufferDescription vertexBufferDescriptions[] = {
+                {
+                        .slot = 0,
+                        .pitch = offset, //stride,
+                        .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX,
+                        .instance_step_rate = 0
+                }
+        };
+        Platform::LogInfo("SDL Renderer", "Stride %d bytes, Attribute Count %d", offset, pipeline.bindings.attributeCount);
 
         SDL_GPUPrimitiveType primitiveType = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         switch (pipeline.primitiveType) {

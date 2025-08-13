@@ -49,30 +49,30 @@ namespace Rockit
 
         void DestroyBuffer(BufferHandle buffer) override;
 
-        uint32_t get_attribute_size(AttributeFormat attribute)
-        {
-            switch (attribute) {
-                case AttributeFormat::Vec2: return 2 * sizeof(float);
-                case AttributeFormat::Vec3: return 3 * sizeof(float);
-                case AttributeFormat::Uv2: return 2 * sizeof(float);
-                case AttributeFormat::Color: return 4 * sizeof(float);
-                case AttributeFormat::None:
-                default: return 0; break;
-            }
-        }
+        // uint32_t get_attribute_size(AttributeFormat attribute)
+        // {
+        //     switch (attribute) {
+        //         case AttributeFormat::Vec2: return sizeof(Float2);
+        //         case AttributeFormat::Vec3: return sizeof(Float3);
+        //         case AttributeFormat::Uv2: return sizeof(Float2);
+        //         case AttributeFormat::Color: return sizeof(UByte4);
+        //         case AttributeFormat::None:
+        //         default: return 0; break;
+        //     }
+        // }
 
-        uint32_t calculate_stride(int32_t attributeCount, AttributeDescription *attributes)
-        {
-            uint32_t stride = 0;
-            assert(attributeCount <= 8);
-            for(int attrIndex = 0; attrIndex < attributeCount; attrIndex++) {
-                auto attrSize = get_attribute_size(attributes[attrIndex].format);
+        // uint32_t calculate_stride(int32_t attributeCount, AttributeDescription *attributes)
+        // {
+        //     uint32_t stride = 0;
+        //     assert(attributeCount <= 8);
+        //     for(int attrIndex = 0; attrIndex < attributeCount; attrIndex++) {
+        //         auto attrSize = get_attribute_size(attributes[attrIndex].format);
 
-                stride += attrSize;
+        //         stride += attrSize;
 
-                if(attrSize == 0) break;
-            }
-            return stride * sizeof(float);
-        }
+        //         if(attrSize == 0) break;
+        //     }
+        //     return stride * sizeof(float);
+        // }
     };
 }

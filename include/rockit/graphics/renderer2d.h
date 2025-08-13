@@ -20,6 +20,9 @@ namespace Rockit
     using Float3 = Float[3];
     using Float4 = Float[4];
 
+    using UByte = uint8_t;
+    using UByte4 = UByte[4];
+
     struct DrawingElement {
         Rockit::Float3 vertex; //Vec3
         Rockit::Float2 uv; //Vec2

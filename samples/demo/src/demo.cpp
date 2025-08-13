@@ -200,7 +200,7 @@ int main(int argc, char **argv)
 
             Platform::LogInfo("", "sizeof RendererCommands: %d", sizeof(RendererCommands));
             Platform::LogInfo("", "sizeof RendererCommand_BeginFrame: %d", sizeof(RendererCommand_BeginFrame));
-            Platform::SetLogLevel(Rockit::Platform::LogLevel::All);
+            Platform::SetLogLevel(Rockit::Platform::LogLevel::Info);
 
         },
         .onStart = [&scheduler, &entrypoint] {
@@ -222,11 +222,18 @@ int main(int argc, char **argv)
 
             debugDraw.begin();
 
-            debugDraw.drawLine(32, 32, 64, 96, DebugDraw::FColor{1.0f, 0.0f, 1.0f, 1.0f});
+            // debugDraw.drawLine(32, 32, 64, 96, DebugDraw::FColor{1.0f, 0.0f, 1.0f, 1.0f});
             // debugDraw.drawLine(32, 64, 32, 96, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
-            // debugDraw.drawLine(32, 64, 32, 96, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
-            // debugDraw.drawLine(32, 64, 96, 32, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
-            // debugDraw.drawLine(32, 64, 96, 32, DebugDraw::FColor{1.0f, 1.0f, 1.0f, 1.0f});
+
+            auto alpha = 0.3f;
+
+            debugDraw.drawLine(32, 32, 32, 64, DebugDraw::FColor{1.0f, 1.0f, 1.0f, alpha});
+            debugDraw.drawLine(32, 64, 96, 64, DebugDraw::FColor{1.0f, 1.0f, 1.0f, alpha});
+            debugDraw.drawLine(96, 64, 96, 32, DebugDraw::FColor{1.0f, 1.0f, 1.0f, alpha});
+            debugDraw.drawLine(96, 32, 32, 32, DebugDraw::FColor{1.0f, 1.0f, 1.0f, alpha});
+
+            //debugDraw.drawArc(100, 100, 50, 30.0f, 105.0f, DebugDraw::FColor{1.0f, 1.0f, 1.0f, alpha}, false, 40, 12.0f);
+            debugDraw.drawRoundedRect(100, 100, 50, 50, 10, DebugDraw::FColor{1.0f, 1.0f, 1.0f, alpha}, true, 40, 12.0f);
 
             debugDraw.end();
 //
